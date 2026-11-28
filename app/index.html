@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D.A.L. Tech — Gestión de Mantenimiento SaaS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#f4f6f9;--panel:#fff;--ink:#16202e;--muted:#5b6778;--line:#e2e7ee;
+  --brand:#0f5c6e;--brand2:#13839b;--brandSoft:#e3f2f5;
+  --ok:#1f8a4c;--okSoft:#e4f5ea;--warn:#b7791f;--warnSoft:#fdf3e1;--bad:#c53030;--badSoft:#fde8e8;--info:#2b6cb0;--infoSoft:#e6effa;
+  --r:10px;--sh:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3,h4{margin:0 0 .5em;line-height:1.25}
+h1{font-size:22px}h2{font-size:18px}h3{font-size:15px}
+.muted{color:var(--muted)}.small{font-size:12px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g5{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:900px){.g2,.g3,.g5{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:16px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:#f7f9fb}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.p{background:var(--brand);border-color:var(--brand);color:#fff}.btn.p:hover{background:#0c4c5b}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}.btn.warn{background:var(--warn);border-color:var(--warn);color:#fff}.btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.sm{padding:5px 10px;font-size:13px}.btn.lg{padding:12px 14px;font-size:15px;width:100%;justify-content:center;white-space:normal;text-align:center}
+label{display:block;font-weight:500;margin:10px 0 4px}
+input[type=text],input[type=email],input[type=password],input[type=number],select,textarea{width:100%;border:1px solid #cfd6df;border-radius:8px;padding:9px 10px;background:#fff}
+textarea{min-height:80px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--brand2);outline-offset:-1px;border-color:var(--brand2)}
+.req::after{content:" *";color:var(--bad)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600;background:#fafbfc}
+tr.click{cursor:pointer}tr.click:hover td{background:#f7fafc}
+.tbl-wrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:#fff}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.st-INGRESADO{background:#eef1f5;color:#3d4a5c}.st-EN_REVISION{background:var(--infoSoft);color:var(--info)}.st-ASIGNADO{background:#ede7fb;color:#5b3fb5}
+.st-EN_EJECUCION{background:var(--brandSoft);color:var(--brand)}.st-PENDIENTE{background:var(--warnSoft);color:var(--warn)}.st-RESUELTO{background:var(--okSoft);color:var(--ok)}.st-RECEPCION_CONFORME{background:#1f8a4c;color:#fff}
+.cr-CRITICA{background:var(--badSoft);color:var(--bad)}.cr-ALTA{background:var(--warnSoft);color:var(--warn)}.cr-MEDIA{background:var(--infoSoft);color:var(--info)}.cr-BAJA{background:#eef1f5;color:#3d4a5c}
+.sla{font-weight:600;font-size:12px;white-space:nowrap}.sla.ok{color:var(--ok)}.sla.warn{color:var(--warn)}.sla.late{color:var(--bad)}.sla.paused{color:var(--warn)}.sla.done{color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+/* layout */
+.app{display:flex;min-height:100vh}
+.side{width:236px;background:#0d2733;color:#cfe2e8;display:flex;flex-direction:column;flex-shrink:0}
+.brand{padding:18px 18px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.brand b{color:#fff;font-size:17px;letter-spacing:.02em}.brand div{font-size:12px;opacity:.75}
+.nav{padding:10px;display:flex;flex-direction:column;gap:2px;flex:1}
+.nav button{background:none;border:0;color:inherit;text-align:left;padding:9px 12px;border-radius:8px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.nav button:hover{background:rgba(255,255,255,.06)}.nav button.on{background:var(--brand2);color:#fff}
+.side .who{padding:14px 16px;border-top:1px solid rgba(255,255,255,.08);font-size:12px}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;gap:12px;justify-content:space-between;position:sticky;top:0;z-index:5}
+.content{padding:20px;max-width:1400px;width:100%}
+.bell{position:relative}.bell .n{position:absolute;top:-4px;right:-4px;background:var(--bad);color:#fff;border-radius:999px;font-size:10px;padding:1px 5px}
+.netbar{padding:8px 20px;font-size:13px;font-weight:500}
+.netbar.off{background:var(--warnSoft);color:#7a4d0b}.netbar.sync{background:var(--okSoft);color:var(--ok)}
+.mobnav{display:none}
+.gsplit{grid-template-columns:minmax(0,2fr) minmax(280px,1fr)}@media(max-width:1000px){.gsplit{grid-template-columns:1fr}}
+.nw{flex-wrap:nowrap}
+@media(max-width:820px){.hide-m{display:none}}
+@media(max-width:820px){
+  .side{display:none}.content{padding:12px}
+  .mobnav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#0d2733;z-index:20;padding:4px}
+  .mobnav button{flex:1;background:none;border:0;color:#cfe2e8;padding:8px 2px;font-size:11px;border-radius:8px}
+  .mobnav button.on{background:var(--brand2);color:#fff}
+  body{padding-bottom:64px}
+}
+/* kanban */
+.kanban{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));gap:10px;overflow-x:auto;padding-bottom:6px}
+.kcol{background:#eaeef3;border-radius:var(--r);padding:8px;min-height:200px}
+.kcol h4{font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);display:flex;justify-content:space-between;margin:2px 4px 8px}
+.kcard{background:#fff;border-radius:8px;padding:9px 10px;margin-bottom:8px;box-shadow:var(--sh);cursor:pointer;border-left:4px solid #cbd3dd}
+.kcard:hover{outline:2px solid var(--brand2)}
+.kcard.b-ok{border-left-color:var(--ok)}.kcard.b-warn{border-left-color:var(--warn)}.kcard.b-late{border-left-color:var(--bad)}.kcard.b-paused{border-left-color:var(--warn)}.kcard.b-done{border-left-color:#9aa5b1}
+/* kpi */
+.kpi{padding:14px 16px}.kpi .v{font-size:26px;font-weight:700;margin:4px 0}.kpi .lbl{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.kpi.s-ok{border-top:4px solid var(--ok)}.kpi.s-warn{border-top:4px solid var(--warn)}.kpi.s-bad{border-top:4px solid var(--bad)}.kpi.s-na{border-top:4px solid #cbd3dd}
+/* modal */
+.ov{position:fixed;inset:0;background:rgba(13,23,33,.5);display:flex;align-items:flex-start;justify-content:center;z-index:50;padding:30px 12px;overflow:auto}
+.modal{background:#fff;border-radius:12px;width:100%;max-width:640px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.modal.wide{max-width:920px}
+.mh{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.mb{padding:16px 18px}.mf{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.x{background:none;border:0;font-size:22px;cursor:pointer;line-height:1;color:var(--muted)}
+.toast{position:fixed;right:16px;bottom:16px;z-index:60;display:flex;flex-direction:column;gap:8px}
+.toast div{background:#16202e;color:#fff;padding:10px 14px;border-radius:8px;box-shadow:var(--sh);max-width:360px}
+.toast div.e{background:var(--bad)}.toast div.s{background:var(--ok)}
+@media(max-width:820px){.toast{bottom:76px}}
+/* timeline */
+.tl{list-style:none;margin:0;padding:0}.tl li{position:relative;padding:0 0 12px 22px;border-left:2px solid var(--line);margin-left:6px}
+.tl li::before{content:"";position:absolute;left:-7px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--brand2)}
+.tl li:last-child{border-left-color:transparent}
+.steps{display:flex;gap:4px;margin:8px 0 4px}.steps span{flex:1;height:6px;border-radius:3px;background:#e2e7ee}.steps span.on{background:var(--brand2)}
+.over{background:var(--badSoft);color:var(--bad);font-weight:700}
+.sig{border:2px dashed #b9c3cf;border-radius:8px;width:100%;height:170px;touch-action:none;background:#fcfdfe}
+.rate{display:flex;gap:4px;flex-wrap:wrap}.rate button{width:38px;height:38px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:600}
+.rate button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.thumb{max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--line)}
+.tcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:var(--sh)}
+.login{min-height:100vh;display:grid;grid-template-columns:1.1fr 1fr}
+.login .l{background:linear-gradient(150deg,#0d2733,#0f5c6e 60%,#13839b);color:#e6f3f6;padding:48px;display:flex;flex-direction:column;justify-content:center}
+.login .r{display:flex;align-items:center;justify-content:center;padding:24px}
+@media(max-width:820px){.login{grid-template-columns:1fr}.login .l{padding:28px}}
+.demo-u{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer;background:#fff}
+.demo-u:hover{border-color:var(--brand2)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}.tabs button{background:none;border:0;padding:8px 12px;cursor:pointer;border-bottom:2px solid transparent;font-weight:500;color:var(--muted)}
+.tabs button.on{color:var(--brand);border-bottom-color:var(--brand)}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+.bar{height:8px;background:#e8edf2;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--brand2)}
+.copyarea{width:100%;min-height:180px;font-family:ui-monospace,monospace;font-size:12px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+/* =====================================================================
+   D.A.L. Tech — MVP SaaS Multi-Tenant de Gestión de Mantenimiento
+   Capa de presentación (SPA) + motor de workflow determinista de 7 estados.
+   Persistencia: LocalStorage (resiliencia offline en terreno).
+   ===================================================================== */
+/* MODO: 'demo' = datos de ejemplo · 'vacio' = instalación limpia (solo el Administrador) */
+const MODO='demo';
+const KEY=MODO==='demo'?'daltech_mvp_v1':'daltech_prod_v1';
+const SLA_H={CRITICA:2,ALTA:8,MEDIA:24,BAJA:72};
+const CRIT_LBL={CRITICA:'Crítica',ALTA:'Alta',MEDIA:'Media',BAJA:'Baja'};
+const ESTADOS=['INGRESADO','EN_REVISION','ASIGNADO','EN_EJECUCION','PENDIENTE','RESUELTO','RECEPCION_CONFORME'];
+const EST_LBL={INGRESADO:'Ingresado',EN_REVISION:'En Revisión',ASIGNADO:'Asignado',EN_EJECUCION:'En Ejecución',PENDIENTE:'Pendiente',RESUELTO:'Resuelto',RECEPCION_CONFORME:'Recepción Conforme'};
+const EST_NATURAL={
+  INGRESADO:'Recibimos tu solicitud. Pronto será revisada por la jefatura.',
+  EN_REVISION:'La jefatura está evaluando tu solicitud y la especialidad requerida.',
+  ASIGNADO:'Ya hay un técnico asignado a tu solicitud.',
+  EN_EJECUCION:'El técnico está trabajando en terreno.',
+  PENDIENTE:'El trabajo está en pausa justificada.',
+  RESUELTO:'El técnico terminó el trabajo. Revisa y firma la recepción conforme.',
+  RECEPCION_CONFORME:'Solicitud cerrada con tu conformidad. ¡Gracias!'};
+const ACTIVOS=['ASIGNADO','EN_EJECUCION','PENDIENTE'];
+const UMBRAL_SOBRECARGA=4;
+const ROLES={1:'Solicitante',2:'Técnico',3:'Jefatura',4:'Administrador SaaS'};
+const MOTIVOS_PAUSA=['Falta de repuestos / insumos','Permiso de acceso a recinto restringido','Espera de proveedor externo','Corte de suministro (electricidad / red)','Condición insegura en el área','Otro (detallar)'];
+const H=3600e3, D=24*H;
+const ymLocal=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const ymdLocal=(d=new Date())=>ymLocal(d)+'-'+String(d.getDate()).padStart(2,'0');
+
+/* ---------- utilidades ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDT=ms=>ms?new Date(ms).toLocaleString('es-CL',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const fmtCLP=n=>'$'+Math.round(n).toLocaleString('es-CL');
+const fmtNum=(n,d=1)=>Number(n).toLocaleString('es-CL',{minimumFractionDigits:d,maximumFractionDigits:d});
+function fmtDur(ms){const neg=ms<0;ms=Math.abs(ms);const h=Math.floor(ms/H),m=Math.floor((ms%H)/60e3);
+  const s=h>=48?Math.floor(h/24)+'d '+(h%24)+'h':h+'h '+String(m).padStart(2,'0')+'m';return (neg?'-':'')+s}
+function toast(msg,type){const d=document.createElement('div');if(type)d.className=type;d.textContent=msg;$('#toast').appendChild(d);setTimeout(()=>d.remove(),3800)}
+function rutDV(num){let s=0,m=2;for(let i=String(num).length-1;i>=0;i--){s+=Number(String(num)[i])*m;m=m===7?2:m+1}const r=11-(s%11);return r===11?'0':r===10?'K':String(r)}
+function rutFmt(num){return Number(num).toLocaleString('es-CL')+'-'+rutDV(num)}
+function rutValido(rut){const c=String(rut).replace(/[.\s]/g,'').toUpperCase();const m=c.match(/^(\d{7,8})-?([\dK])$/);return !!m&&rutDV(m[1])===m[2]}
+function rutNorm(rut){const c=String(rut).replace(/[.\s]/g,'').toUpperCase();const m=c.match(/^(\d{7,8})-?([\dK])$/);return m?rutFmt(m[1]):rut}
+async function hashPwd(p){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('dal$'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+  catch(e){let h=5381;for(const c of 'dal$'+p)h=((h<<5)+h+c.charCodeAt(0))|0;return 'f'+(h>>>0).toString(16)}}
+
+/* ---------- almacenamiento (LocalStorage con respaldo en memoria) ---------- */
+let MEM=null;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return MEM&&MEM[k]}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){MEM=MEM||{};MEM[k]=v;return false}},del(k){try{localStorage.removeItem(k)}catch(e){if(MEM)delete MEM[k]}}};
+let DB=null;
+function persist(){const ok=store.set(KEY,JSON.stringify(DB));if(!ok&&!persist.warned){persist.warned=true;toast('Almacenamiento local no disponible o lleno: los datos se mantendrán sólo en esta sesión.','e')}}
+function nextId(t){DB.seq[t]=(DB.seq[t]||0)+1;return DB.seq[t]}
+
+/* ---------- sesión (equivalente a payload JWT: id_usuario, id_rol, id_tenant) ---------- */
+let S={user:null,view:null,offline:false,listMode:'kanban',filters:{}};
+const me=()=>S.user;
+const T=()=>me()&&me().id_tenant;
+/* Aislamiento lógico Multi-Tenant: toda consulta pasa por estos filtros */
+const q={
+  tickets:()=>DB.tickets.filter(t=>t.id_tenant===T()),
+  users:()=>DB.usuarios.filter(u=>u.id_tenant===T()),
+  tecnicos:()=>DB.usuarios.filter(u=>u.id_tenant===T()&&u.id_rol===2&&u.activo!==false),
+  servicios:()=>DB.servicios.filter(s=>s.id_tenant===T()),
+  activos:()=>DB.activos.filter(a=>a.id_tenant===T()),
+  repuestos:()=>DB.repuestos.filter(r=>r.id_tenant===T()),
+  ticket:id=>DB.tickets.find(t=>t.id===id&&t.id_tenant===T()),
+  hist:id=>DB.historial.filter(h=>h.id_ticket===id).sort((a,b)=>a.fecha_cambio-b.fecha_cambio),
+  imput:id=>DB.ticket_repuesto.filter(r=>r.id_ticket===id),
+  informales:()=>DB.informales.filter(r=>r.id_tenant===T()),
+};
+const userById=id=>DB.usuarios.find(u=>u.id===id);
+const servById=id=>DB.servicios.find(s=>s.id===id);
+const actById=id=>DB.activos.find(a=>a.id===id);
+const repById=id=>DB.repuestos.find(r=>r.id===id);
+const tenantById=id=>DB.tenants.find(t=>t.id===id);
+
+/* ---------- cálculo SLA (cronómetro descontando pausas justificadas) ---------- */
+function pausedMs(t,now){return (t.pausas||[]).reduce((a,p)=>a+((p.fin||now)-p.inicio),0)}
+function sla(t,now=Date.now()){
+  const total=SLA_H[t.criticidad]*H;const end=t.fecha_resuelto||now;
+  const consumed=Math.max(0,end-t.fecha_creacion-pausedMs(t,end));
+  const remaining=total-consumed;const limite=t.fecha_creacion+total+pausedMs(t,end);
+  let st;if(t.fecha_resuelto)st=remaining>=0?'done':'late';else if(t.estado==='PENDIENTE')st='paused';else if(remaining<0)st='late';else if(consumed/total>=.75)st='warn';else st='ok';
+  return {total,consumed,remaining,limite,st,cumplido:remaining>=0,pct:Math.min(1,consumed/total)};
+}
+function slaBadge(t){const s=sla(t);
+  if(s.st==='done')return `<span class="sla done">✓ SLA cumplido</span>`;
+  if(t.fecha_resuelto)return `<span class="sla late">✕ SLA excedido ${fmtDur(-s.remaining)}</span>`;
+  if(s.st==='paused')return `<span class="sla paused">⏸ Pausado · resta ${fmtDur(s.remaining)}</span>`;
+  if(s.st==='late')return `<span class="sla late">● Vencido hace ${fmtDur(-s.remaining)}</span>`;
+  return `<span class="sla ${s.st}">● Resta ${fmtDur(s.remaining)}</span>`}
+const pillE=e=>`<span class="pill st-${e}">${EST_LBL[e]}</span>`;
+const pillC=c=>`<span class="pill cr-${c}">${CRIT_LBL[c]}</span>`;
+const carga=idTec=>DB.tickets.filter(t=>t.id_tecnico===idTec&&ACTIVOS.includes(t.estado)).length;
+
+/* ---------- motor de workflow determinista (7 estados) ---------- */
+const TRANS={
+  revisar:{from:['INGRESADO'],to:'EN_REVISION',rol:3},
+  asignar:{from:['EN_REVISION','ASIGNADO'],to:'ASIGNADO',rol:3},
+  iniciar:{from:['ASIGNADO'],to:'EN_EJECUCION',rol:2},
+  pausar:{from:['EN_EJECUCION'],to:'PENDIENTE',rol:2},
+  reanudar:{from:['PENDIENTE'],to:'EN_EJECUCION',rol:2},
+  resolver:{from:['EN_EJECUCION'],to:'RESUELTO',rol:2},
+  conformar:{from:['RESUELTO'],to:'RECEPCION_CONFORME',rol:1},
+  rechazar:{from:['RESUELTO'],to:'EN_EJECUCION',rol:1},
+};
+function logHist(t,ant,nuevo,actor,nota,when){DB.historial.push({id:nextId('historial'),id_ticket:t.id,estado_anterior:ant,estado_nuevo:nuevo,fecha_cambio:when,id_usuario:actor.id,nota:nota||''})}
+function notify(idUser,idTicket,txt,when){if(!idUser)return;DB.notificaciones.push({id:nextId('notif'),id_usuario:idUser,id_ticket:idTicket,texto:txt,fecha:when,leida:false})}
+function transition(t,accion,p,actor,when=Date.now()){
+  const r=TRANS[accion];if(!r)throw new Error('Acción desconocida');
+  if(actor.id_tenant!==t.id_tenant)throw new Error('Acceso denegado: el ticket pertenece a otra organización.');
+  if(actor.id_rol!==r.rol)throw new Error('Su rol no permite esta acción.');
+  if(!r.from.includes(t.estado))throw new Error(`Transición no permitida: ${EST_LBL[t.estado]} → ${EST_LBL[r.to]}.`);
+  if(r.rol===2&&t.id_tecnico!==actor.id)throw new Error('Sólo el técnico asignado puede operar este ticket.');
+  if(r.rol===1&&t.id_solicitante!==actor.id)throw new Error('Sólo quien reportó la falla puede firmar la recepción.');
+  const ant=t.estado;let nota='';
+  switch(accion){
+    case 'revisar':if(p&&p.id_servicio){t.id_servicio=p.id_servicio}if(p&&p.criticidad&&p.criticidad!==t.criticidad){nota=`Criticidad ajustada ${CRIT_LBL[t.criticidad]} → ${CRIT_LBL[p.criticidad]}`;t.criticidad=p.criticidad}break;
+    case 'asignar':{const tec=userById(p.id_tecnico);if(!tec||tec.id_rol!==2||tec.id_tenant!==t.id_tenant)throw new Error('Debe seleccionar un técnico válido de la organización.');
+      nota=(ant==='ASIGNADO'?'Reasignado a ':'Asignado a ')+tec.nombre+(carga(tec.id)>=UMBRAL_SOBRECARGA?' (técnico SOBRECARGADO)':'');
+      if(ant==='ASIGNADO'&&t.id_tecnico===tec.id)throw new Error('El ticket ya está asignado a ese técnico.');
+      t.id_tecnico=tec.id;notify(tec.id,t.id,`Nueva orden asignada: ${t.codigo} — ${t.titulo}`,when);break}
+    case 'iniciar':if(!t.fecha_primer_contacto)t.fecha_primer_contacto=when;nota='Inicio de trabajo en terreno (primer contacto)';break;
+    case 'pausar':if(!p||!p.motivo)throw new Error('Debe seleccionar un motivo de detención.');if(p.motivo.startsWith('Otro')&&!(p.detalle||'').trim())throw new Error('Detalle el motivo de la pausa.');
+      t.pausas.push({inicio:when,fin:null,motivo:p.motivo,detalle:p.detalle||''});nota='Pausa: '+p.motivo+(p.detalle?' — '+p.detalle:'');break;
+    case 'reanudar':{const pa=t.pausas[t.pausas.length-1];if(pa&&!pa.fin)pa.fin=when;nota='Reanuda trabajo tras '+fmtDur(when-pa.inicio)+' de pausa';break}
+    case 'resolver':if(!p||!(p.causa||'').trim()||!(p.solucion||'').trim())throw new Error('El informe técnico de cierre requiere causa raíz y solución.');
+      t.informe={causa:p.causa.trim(),solucion:p.solucion.trim()};t.fecha_resuelto=when;nota='Informe técnico de cierre emitido';break;
+    case 'conformar':if(!p||!p.firma)throw new Error('Debe firmar en pantalla.');const c=Number(p.calificacion);if(!(c>=1&&c<=10))throw new Error('Califique el servicio de 1 a 10.');
+      t.firma_digital=p.firma;t.calificacion=c;t.comentario_cierre=(p.comentario||'').trim();t.fecha_cierre=when;nota='Recepción conforme firmada · Nota '+c+'/10';break;
+    case 'rechazar':if(!p||!(p.motivo||'').trim())throw new Error('Indique por qué el trabajo no está conforme.');
+      t.fecha_resuelto=null;t.informe=null;nota='No conforme: '+p.motivo.trim();break;
+  }
+  t.estado=r.to;logHist(t,ant,r.to,actor,nota,when);
+  if(ant!==r.to&&t.id_solicitante!==actor.id)notify(t.id_solicitante,t.id,`${t.codigo}: ${EST_NATURAL[r.to]}`,when);
+  if(accion==='rechazar')notify(t.id_tecnico,t.id,`${t.codigo} fue devuelto por el solicitante: ${p.motivo}`,when);
+  return t;
+}
+function crearTicket(d,actor,when=Date.now()){
+  if(!d.titulo||!d.titulo.trim())throw new Error('El título es obligatorio.');
+  if(!d.id_servicio)throw new Error('Seleccione la especialidad.');if(!SLA_H[d.criticidad])throw new Error('Seleccione la criticidad.');
+  if(!d.ubicacion||!d.ubicacion.trim())throw new Error('Indique la ubicación física.');
+  const ten=tenantById(actor.id_tenant);ten.correlativo=(ten.correlativo||0)+1;
+  const t={id:nextId('tickets'),id_tenant:actor.id_tenant,codigo:ten.prefijo+'-'+String(ten.correlativo).padStart(5,'0'),id_servicio:Number(d.id_servicio),id_solicitante:actor.id,id_tecnico:null,
+    id_activo:d.id_activo?Number(d.id_activo):null,titulo:d.titulo.trim().slice(0,150),descripcion:(d.descripcion||'').trim(),ubicacion:d.ubicacion.trim(),criticidad:d.criticidad,
+    estado:'INGRESADO',fecha_creacion:when,fecha_limite_sla:when+SLA_H[d.criticidad]*H,foto:d.foto||null,pausas:[],canal:'PORTAL',fecha_primer_contacto:null,fecha_resuelto:null,fecha_cierre:null,
+    firma_digital:null,calificacion:null,informe:null};
+  DB.tickets.push(t);logHist(t,null,'INGRESADO',actor,'Ticket creado desde Portal del Solicitante',when);
+  DB.usuarios.filter(u=>u.id_tenant===actor.id_tenant&&u.id_rol===3).forEach(j=>notify(j.id,t.id,`Nuevo ticket ${t.codigo} (${CRIT_LBL[t.criticidad]}): ${t.titulo}`,when));
+  return t;
+}
+function imputar(t,idRep,cant,actor,when=Date.now()){
+  if(t.id_tecnico!==actor.id)throw new Error('Sólo el técnico asignado imputa insumos.');
+  if(!['EN_EJECUCION','PENDIENTE'].includes(t.estado))throw new Error('Sólo se imputan insumos con el ticket En Ejecución o Pendiente.');
+  const r=repById(idRep);cant=Number(cant);if(!r||r.id_tenant!==t.id_tenant)throw new Error('Repuesto inválido.');
+  if(!Number.isInteger(cant)||cant<=0)throw new Error('Cantidad inválida.');if(cant>r.stock)throw new Error(`Stock insuficiente (${r.stock} disponibles).`);
+  r.stock-=cant;DB.ticket_repuesto.push({id:nextId('ticket_repuesto'),id_ticket:t.id,id_repuesto:r.id,cantidad_utilizada:cant,costo_unitario:r.costo_unitario,fecha_imputacion:when,id_usuario:actor.id});
+  logHist(t,t.estado,t.estado,actor,`Imputa ${cant} × ${r.sku} ${r.nombre}`,when);
+}
+
+/* ---------- datos semilla ---------- */
+async function seed(){
+  const now=Date.now();const pwd=await hashPwd('demo123');
+  DB={version:1,seq:{},tenants:[],usuarios:[],servicios:[],activos:[],repuestos:[],tickets:[],historial:[],ticket_repuesto:[],notificaciones:[],informales:[],uptime:{},salidas_panol:{},pendingSync:[]};
+  const mk=(t,o)=>{const id=nextId(t);const r={id,...o};DB[t].push(r);return r};
+  if(MODO!=='demo'){mk('usuarios',{id_rol:4,id_tenant:null,nombre:'Administrador D.A.L. Tech',email:'admin@daltech.cl',password:pwd,activo:true});persist();return}
+  const t1=mk('tenants',{nombre_empresa:'Hospital Dr. Franco Ravera Zunino (piloto)',rut_empresa:rutFmt(76543210),plan_suscripcion:'Premium',prefijo:'HFR',correlativo:0,creado:now-60*D});
+  const t2=mk('tenants',{nombre_empresa:'Colegio Los Aromos (demo)',rut_empresa:rutFmt(77112233),plan_suscripcion:'Estándar',prefijo:'CLA',correlativo:0,creado:now-30*D});
+  mk('usuarios',{id_rol:4,id_tenant:null,nombre:'Administrador D.A.L. Tech',email:'admin@daltech.cl',password:pwd});
+  const U={};
+  const users1=[[3,'Matías Olguín','jefatura@hospital.demo'],[2,'Carlos Muñoz','cmunoz@hospital.demo'],[2,'Rodrigo Pérez','rperez@hospital.demo'],[2,'Javiera Soto','jsoto@hospital.demo'],[2,'Felipe Rojas','frojas@hospital.demo'],
+    [1,'Ana Contreras','acontreras@hospital.demo'],[1,'Pedro Valdés','pvaldes@hospital.demo'],[1,'Lucía Herrera','lherrera@hospital.demo']];
+  users1.forEach(([r,n,e])=>U[e]=mk('usuarios',{id_rol:r,id_tenant:t1.id,nombre:n,email:e,password:pwd}));
+  [[3,'Sofía Reyes','jefatura@colegio.demo'],[2,'Diego Araya','daraya@colegio.demo'],[2,'Marcela Pino','mpino@colegio.demo'],[1,'Tomás Fuentes','tfuentes@colegio.demo']].forEach(([r,n,e])=>U[e]=mk('usuarios',{id_rol:r,id_tenant:t2.id,nombre:n,email:e,password:pwd}));
+  const servs=[['Climatización','Aire acondicionado, calefacción y ventilación'],['Electricidad','Tableros, iluminación, enchufes y respaldo eléctrico'],['Gasfitería','Agua potable, desagües y artefactos sanitarios'],['Redes y TI','Cableado, puntos de red y Wi-Fi'],['Infraestructura','Puertas, cerraduras, muros, cielos y mobiliario']];
+  const SV={};[t1,t2].forEach(tn=>servs.forEach(([n,d])=>SV[tn.id+n]=mk('servicios',{id_tenant:tn.id,nombre_servicio:n,descripcion:d})));
+  const A={};
+  [['Equipo de climatización Pabellón 2','CLM-0231','Edificio A · Piso 3 · Pabellón 2'],['Tablero eléctrico TDA-04','TDA-04','Edificio B · Subterráneo'],['Grupo electrógeno principal','GE-001','Sala de máquinas'],
+   ['Red de agua caliente Urgencias','GAS-112','Urgencias · Piso 1'],['Rack de comunicaciones','RACK-03','Edificio A · Piso 2 · Sala TI'],['Ascensor de camillas','ASC-02','Edificio A · Núcleo central']]
+   .forEach(([n,s,u])=>A[s]=mk('activos',{id_tenant:t1.id,nombre_activo:n,n_serie:s,ubicacion:u}));
+  [['Sala de computación','LAB-01','Pabellón C · Piso 2'],['Baños patio central','BAN-03','Patio central'],['Tablero general','TG-01','Bodega técnica']].forEach(([n,s,u])=>A[s]=mk('activos',{id_tenant:t2.id,nombre_activo:n,n_serie:s,ubicacion:u}));
+  const R={};
+  [['ELE-0012','Interruptor termomagnético 2x16A',40,8900],['ELE-0031','Tubo LED T8 18W',120,3200],['ELE-0045','Cable THHN 2,5mm (metro)',500,450],['CLM-0102','Filtro de aire 24x24"',30,15900],
+   ['CLM-0110','Gas refrigerante R410A (kg)',25,18500],['GAS-0201','Llave de paso 1/2"',35,6400],['GAS-0215','Flexible de agua 40cm',60,2900],['RED-0301','Conector RJ45 Cat6',300,350],['INF-0401','Cerradura de pomo',18,12900]]
+   .forEach(([s,n,st,c])=>R[s]=mk('repuestos',{id_tenant:t1.id,sku:s,nombre:n,stock:st,stock_minimo:Math.max(5,Math.round(st*.15)),costo_unitario:c,unidad:'un'}));
+  [['ELE-1001','Tubo LED T8 18W',60,3300],['GAS-1002','Flexible de agua 40cm',20,3000],['RED-1003','Conector RJ45 Cat6',100,380]].forEach(([s,n,st,c])=>R[s]=mk('repuestos',{id_tenant:t2.id,sku:s,nombre:n,stock:st,stock_minimo:5,costo_unitario:c,unidad:'un'}));
+  // historia de tickets realista con transiciones y timestamps
+  const jef=U['jefatura@hospital.demo'];const tecs=['cmunoz','rperez','jsoto','frojas'].map(x=>U[x+'@hospital.demo']);const sols=['acontreras','pvaldes','lherrera'].map(x=>U[x+'@hospital.demo']);
+  const S1=n=>SV[t1.id+n].id;
+  const plan=[
+    // [diasAtras, servicio, crit, titulo, activo, ubic, estadoFinal, tec, horasHastaResolver, pausaH, repuestos, nota]
+    [18,'Electricidad','CRITICA','Corte de energía en sala de procedimientos','TDA-04','Edificio B · Subterráneo','RECEPCION_CONFORME',0,1.5,0,[['ELE-0012',2]],9],
+    [17,'Climatización','ALTA','Aire acondicionado de pabellón no enfría','CLM-0231','Edificio A · Piso 3 · Pabellón 2','RECEPCION_CONFORME',1,6,3,[['CLM-0110',2],['CLM-0102',1]],8],
+    [15,'Gasfitería','MEDIA','Filtración en baño de personal','GAS-112','Urgencias · Piso 1','RECEPCION_CONFORME',2,10,0,[['GAS-0215',2]],10],
+    [14,'Redes y TI','ALTA','Sin red en estación de enfermería','RACK-03','Edificio A · Piso 2','RECEPCION_CONFORME',3,4,0,[['RED-0301',6]],9],
+    [12,'Electricidad','CRITICA','Falla en transferencia automática del grupo electrógeno','GE-001','Sala de máquinas','RECEPCION_CONFORME',0,3.4,1,[['ELE-0045',12]],6],
+    [11,'Infraestructura','BAJA','Puerta de bodega no cierra','','Edificio B · Piso 1 · Bodega','RECEPCION_CONFORME',2,30,0,[['INF-0401',1]],10],
+    [9,'Electricidad','MEDIA','Tubos fluorescentes quemados en pasillo','','Edificio A · Piso 1 · Pasillo norte','RECEPCION_CONFORME',1,30,0,[['ELE-0031',8]],7],
+    [8,'Climatización','CRITICA','Temperatura elevada en sala de servidores','RACK-03','Edificio A · Piso 2 · Sala TI','RECEPCION_CONFORME',3,1.6,0,[['CLM-0102',1]],10],
+    [6,'Gasfitería','ALTA','Sin agua caliente en Urgencias','GAS-112','Urgencias · Piso 1','RESUELTO',2,7,2,[['GAS-0201',1]],0],
+    [5,'Electricidad','ALTA','Enchufes sin energía en box 4','','Urgencias · Box 4','RESUELTO',0,5,0,[['ELE-0012',1]],0],
+    [3,'Climatización','MEDIA','Ruido excesivo en equipo de clima','CLM-0231','Edificio A · Piso 3','PENDIENTE',1,0,0,[],0],
+    [2,'Infraestructura','MEDIA','Ascensor de camillas se detiene entre pisos','ASC-02','Edificio A · Núcleo central','EN_EJECUCION',0,0,0,[],0],
+    [1.2,'Redes y TI','BAJA','Punto de red dañado en secretaría','','Edificio B · Piso 2 · Secretaría','ASIGNADO',3,0,0,[],0],
+    [1.1,'Electricidad','MEDIA','Luminaria parpadea en sala de espera','','Edificio A · Piso 1 · Sala de espera','ASIGNADO',0,0,0,[],0],
+    [.9,'Gasfitería','BAJA','WC con descarga continua','','Edificio B · Piso 3','ASIGNADO',0,0,0,[],0],
+    [.6,'Climatización','ALTA','Calefacción no funciona en pediatría','','Edificio C · Piso 2 · Pediatría','ASIGNADO',0,0,0,[],0],
+    [.4,'Infraestructura','BAJA','Cielo falso suelto en pasillo','','Edificio C · Piso 1','EN_REVISION',null,0,0,[],0],
+    [.15,'Electricidad','CRITICA','Tablero de UCI con olor a quemado','TDA-04','Edificio B · Piso 2 · UCI','INGRESADO',null,0,0,[],0],
+    [.05,'Redes y TI','MEDIA','Wi-Fi intermitente en auditorio','','Edificio D · Auditorio','INGRESADO',null,0,0,[],0],
+  ];
+  plan.forEach((p,i)=>{
+    const [dias,sv,crit,tit,act,ubi,fin,ti,hRes,pausaH,reps,nota]=p;const sol=sols[i%3];let w=now-dias*D;
+    const t=crearTicket({titulo:tit,descripcion:'Reportado desde el Portal del Solicitante.',id_servicio:S1(sv),criticidad:crit,ubicacion:ubi,id_activo:act?A[act].id:null},sol,w);
+    const idx=ESTADOS.indexOf(fin);if(idx<1)return;
+    w+=Math.min(.15,SLA_H[crit]*.05)*H;transition(t,'revisar',{},jef,w);if(idx<2)return;
+    w+=.1*H;const tec=tecs[ti];transition(t,'asignar',{id_tecnico:tec.id},jef,w);if(idx<3)return;
+    w+=.2*H;transition(t,'iniciar',{},tec,w);
+    if(fin==='PENDIENTE'){w+=.5*H;transition(t,'pausar',{motivo:MOTIVOS_PAUSA[0]},tec,w);return}
+    if(fin==='EN_EJECUCION')return;
+    const work=hRes*H-(w-t.fecha_creacion);
+    if(pausaH){w+=Math.max(.2*H,work*.3);reps.length&&imputar(t,R[reps[0][0]].id,reps[0][1],tec,w);transition(t,'pausar',{motivo:MOTIVOS_PAUSA[0]},tec,w);w+=pausaH*H;transition(t,'reanudar',{},tec,w);
+      w+=Math.max(.2*H,work*.7);reps.slice(1).forEach(([s,c])=>imputar(t,R[s].id,c,tec,w-60e3))}
+    else{w+=Math.max(.2*H,work);reps.forEach(([s,c])=>imputar(t,R[s].id,c,tec,w-60e3))}
+    transition(t,'resolver',{causa:'Desgaste / falla de componente identificada en inspección.',solucion:'Se reemplazó el componente y se verificó el funcionamiento.'},tec,w);
+    if(fin==='RECEPCION_CONFORME'){w+=2*H;transition(t,'conformar',{firma:'data:image/png;base64,',calificacion:nota,comentario:''},sol,w)}
+  });
+  // colegio
+  const cj=U['jefatura@colegio.demo'],ct=U['daraya@colegio.demo'],cs=U['tfuentes@colegio.demo'];
+  const c1=crearTicket({titulo:'Proyector de sala de computación sin señal',id_servicio:SV[t2.id+'Redes y TI'].id,criticidad:'MEDIA',ubicacion:'Pabellón C · Piso 2',id_activo:A['LAB-01'].id},cs,now-1.5*D);
+  transition(c1,'revisar',{},cj,now-1.4*D);transition(c1,'asignar',{id_tecnico:ct.id},cj,now-1.3*D);
+  crearTicket({titulo:'Lavamanos tapado en baños del patio',id_servicio:SV[t2.id+'Gasfitería'].id,criticidad:'BAJA',ubicacion:'Patio central',id_activo:A['BAN-03'].id},cs,now-.3*D);
+  // registros informales (para KPI de adopción digital) y datos de operación
+  DB.informales.push({id:nextId('informales'),id_tenant:t1.id,canal:'WhatsApp',descripcion:'Aviso por WhatsApp de ampolleta quemada',fecha:now-4*D});
+  const mes=ymLocal();DB.uptime[t1.id+'|'+mes]=99.95;DB.uptime[t2.id+'|'+mes]=99.95;
+  DB.salidas_panol[t1.id+'|'+mes]=DB.ticket_repuesto.filter(r=>r.fecha_imputacion>now-30*D).reduce((x,r)=>x+r.cantidad_utilizada,0)+1;
+  DB.notificaciones.forEach(n=>n.leida=n.fecha<now-1*D);
+  persist();
+}
+
+/* ---------- KPI ---------- */
+function monthRange(ym){if(ym==='last30'){const n=Date.now();return [n-30*D,n+60e3]}const [y,m]=ym.split('-').map(Number);return [new Date(y,m-1,1).getTime(),new Date(y,m,1).getTime()]}
+function kpis(ym){
+  const [a,b]=monthRange(ym);const tk=q.tickets().filter(t=>t.fecha_creacion>=a&&t.fecha_creacion<b);const now=Date.now();
+  const crit=q.tickets().filter(t=>t.criticidad==='CRITICA'&&t.fecha_resuelto&&t.fecha_resuelto>=a&&t.fecha_resuelto<b);
+  const mttr=crit.length?crit.reduce((s,t)=>s+sla(t).consumed,0)/crit.length/H:null;
+  const incumpl=tk.filter(t=>sla(t,now).remaining<0).length;const tasaInc=tk.length?incumpl/tk.length*100:null;
+  const ymKey=ym==='last30'?ymLocal():ym;const up=DB.uptime[T()+'|'+ymKey];
+  const inf=q.informales().filter(r=>r.fecha>=a&&r.fecha<b).length;const adop=(tk.length+inf)?tk.length/(tk.length+inf)*100:null;
+  const ids=new Set(q.tickets().map(t=>t.id));const rd=DB.ticket_repuesto.filter(r=>ids.has(r.id_ticket)&&r.fecha_imputacion>=a&&r.fecha_imputacion<b).reduce((s,r)=>s+r.cantidad_utilizada,0);
+  const rcRaw=DB.salidas_panol[T()+'|'+ymKey];const rc=rcRaw==null?null:rcRaw;const traz=rc?Math.min(100,rd/rc*100):(rc===0?(rd?100:null):null);
+  const cerr=tk.filter(t=>t.calificacion);const csat=cerr.length?cerr.reduce((s,t)=>s+t.calificacion,0)/cerr.length:null;
+  return {tk,mttr,ncrit:crit.length,tasaInc,incumpl,up,adop,inf,rd,rc,traz,csat,ncsat:cerr.length};
+}
+function semaf(v,{meta,prec,dir}){if(v==null)return 'na';if(dir==='low')return v<=meta?'ok':v<=prec?'warn':'bad';return v>=meta?'ok':v>=prec?'warn':'bad'}
+
+/* ---------- exportación (CSV / Excel / JSON) ---------- */
+let DL=null;
+(async()=>{try{if(window.claude&&window.claude.use){DL=await window.claude.use('downloads')}}catch(e){DL=null}})();
+async function saveFile(name,data,mime){
+  if(DL){try{await DL.save({filename:name,data});toast('Archivo listo: '+name,'s');return}catch(e){if(e&&e.code==='declined')return;}}
+  try{const blob=data instanceof Blob?data:new Blob([data],{type:mime});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Descarga iniciada: '+name,'s')}
+  catch(e){showCopy(name,typeof data==='string'?data:'(binario no copiable)')}
+}
+function showCopy(name,text){modal(`<div class="mh"><h3>${esc(name)}</h3><button class="x" data-close>×</button></div><div class="mb"><p class="muted">La descarga no está disponible en esta vista. Copie el contenido:</p><textarea class="copyarea" readonly>${esc(text)}</textarea></div>
+  <div class="mf"><button class="btn p" id="cpy">Copiar</button></div>`,m=>{m.querySelector('#cpy').onclick=async()=>{try{await navigator.clipboard.writeText(text);toast('Copiado','s')}catch(e){m.querySelector('textarea').select();toast('Seleccionado: use Ctrl+C')}}})}
+function toCSV(rows){if(!rows.length)return '';const cols=Object.keys(rows[0]);const cell=v=>{v=v==null?'':String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  return '﻿'+[cols.join(';'),...rows.map(r=>cols.map(c=>cell(r[c])).join(';'))].join('\r\n')}
+function exportRows(rows,base,fmt,sheet){
+  if(!rows.length){toast('No hay registros para exportar.','e');return}
+  const stamp=ymdLocal();const name=`${base}_${stamp}`;
+  if(fmt==='csv')return saveFile(name+'.csv',toCSV(rows),'text/csv;charset=utf-8');
+  if(fmt==='json')return saveFile(name+'.json',JSON.stringify({generado:new Date().toISOString(),organizacion:tenantById(T()).nombre_empresa,rut:tenantById(T()).rut_empresa,registros:rows},null,2),'application/json');
+  if(fmt==='xlsx'){if(!window.XLSX){toast('Librería Excel no disponible; exportando CSV.','e');return saveFile(name+'.csv',toCSV(rows),'text/csv')}
+    const ws=XLSX.utils.json_to_sheet(rows);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheet||'Datos');const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+    return saveFile(name+'.xlsx',new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'')}
+}
+function consumoRows(soloCerrados=true){
+  const ten=tenantById(T());return DB.ticket_repuesto.map(r=>({r,t:q.ticket(r.id_ticket)})).filter(x=>x.t&&(!soloCerrados||['RESUELTO','RECEPCION_CONFORME'].includes(x.t.estado)))
+   .sort((a,b)=>a.r.fecha_imputacion-b.r.fecha_imputacion).map(({r,t})=>{const rep=repById(r.id_repuesto);return {
+    rut_empresa:ten.rut_empresa,codigo_ticket:t.codigo,estado_ticket:EST_LBL[t.estado],fecha_imputacion:new Date(r.fecha_imputacion).toISOString(),sku:rep.sku,descripcion:rep.nombre,
+    cantidad:r.cantidad_utilizada,costo_unitario:r.costo_unitario,costo_total:r.cantidad_utilizada*r.costo_unitario,especialidad:servById(t.id_servicio).nombre_servicio,tecnico:userById(r.id_usuario).nombre}})}
+function ticketRows(list){return list.map(t=>{const s=sla(t);return {codigo:t.codigo,titulo:t.titulo,estado:EST_LBL[t.estado],criticidad:CRIT_LBL[t.criticidad],especialidad:servById(t.id_servicio).nombre_servicio,
+  ubicacion:t.ubicacion,solicitante:userById(t.id_solicitante).nombre,tecnico:t.id_tecnico?userById(t.id_tecnico).nombre:'',fecha_creacion:new Date(t.fecha_creacion).toISOString(),
+  fecha_limite_sla:new Date(s.limite).toISOString(),horas_sla_consumidas:+(s.consumed/H).toFixed(2),sla_cumplido:s.remaining>=0?'SI':'NO',fecha_resuelto:t.fecha_resuelto?new Date(t.fecha_resuelto).toISOString():'',calificacion:t.calificacion??''}})}
+
+/* ---------- modales ---------- */
+function modal(html,onMount,wide){const ov=document.createElement('div');ov.className='ov';ov.innerHTML=`<div class="modal ${wide?'wide':''}">${html}</div>`;document.body.appendChild(ov);
+  const close=()=>ov.remove();ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('[data-close]'))close()});onMount&&onMount(ov,close);return close}
+function confirmBox(msg,ok){modal(`<div class="mh"><h3>Confirmar</h3><button class="x" data-close>×</button></div><div class="mb">${msg}</div><div class="mf"><button class="btn" data-close>Cancelar</button><button class="btn p" id="ok">Confirmar</button></div>`,(m,c)=>{m.querySelector('#ok').onclick=()=>{c();ok()}})}
+
+/* ---------- acciones con persistencia y cola offline ---------- */
+function commit(desc){if(S.offline){DB.pendingSync.push({desc,fecha:Date.now(),id_usuario:me().id})}persist();render()}
+function act(fn,okMsg,desc){try{fn();commit(desc||okMsg);okMsg&&toast(S.offline?okMsg+' (guardado localmente, pendiente de sincronizar)':okMsg,'s')}catch(e){toast(e.message,'e')}}
+function setOffline(v){S.offline=v;if(!v&&DB.pendingSync.length){const n=DB.pendingSync.filter(p=>p.id_usuario===me().id).length;DB.pendingSync=DB.pendingSync.filter(p=>p.id_usuario!==me().id);persist();toast(`Conexión recuperada: ${n} acción(es) sincronizada(s) con el servidor.`,'s')}render()}
+window.addEventListener('offline',()=>{if(me()&&me().id_rol===2)setOffline(true)});
+window.addEventListener('online',()=>{if(me()&&S.offline)setOffline(false)});
+
+/* ---------- vistas ---------- */
+const NAV={
+  1:[['nuevo','＋ Nuevo requerimiento'],['mis','📋 Mis solicitudes']],
+  2:[['ruta','🧰 Mi hoja de ruta'],['hechos','✔ Trabajos cerrados']],
+  3:[['dash','📊 Dashboard KPI'],['bandeja','🗂 Consola maestra'],['tecnicos','👷 Carga de técnicos'],['inventario','📦 Bodega e insumos'],['equipos','🏭 Equipos y activos'],['personal','👥 Trabajadores'],['config','⚙ Organización']],
+  4:[['tenants','🏢 Organizaciones'],['usuarios','👥 Trabajadores']],
+};
+function render(){
+  const root=$('#root');S.dirty=false;
+  if(me()&&me().activo===false){S.user=null;store.del(KEY+'_session');toast('Su usuario fue desactivado.','e')}
+  if(!me()){root.innerHTML=viewLogin();bindLogin();return}
+  const nav=NAV[me().id_rol];if(!S.view||!nav.find(n=>n[0]===S.view))S.view=nav[0][0];
+  const ten=me().id_tenant?tenantById(me().id_tenant):null;
+  const notifs=DB.notificaciones.filter(n=>n.id_usuario===me().id).sort((a,b)=>b.fecha-a.fecha);const unread=notifs.filter(n=>!n.leida).length;
+  const pend=DB.pendingSync.filter(p=>p.id_usuario===me().id).length;
+  const title=nav.find(n=>n[0]===S.view)[1].replace(/^\S+\s/,'');
+  root.innerHTML=`<div class="app"><aside class="side"><div class="brand"><b>D.A.L. Tech</b><div>Gestión de mantenimiento · v1.5${MODO==='demo'?' DEMO':''}</div></div>
+    <nav class="nav">${nav.map(([k,l])=>`<button data-nav="${k}" class="${S.view===k?'on':''}">${l}</button>`).join('')}</nav>
+    <div class="who"><div style="color:#fff;font-weight:600">${esc(me().nombre)}</div><div>${ROLES[me().id_rol]}</div>${ten?`<div style="margin-top:6px;opacity:.8">${esc(ten.nombre_empresa)}<br>RUT ${esc(ten.rut_empresa)}</div>`:''}</div></aside>
+    <div class="main"><div class="top"><div><h2 style="margin:0">${esc(title)}</h2>${ten?`<div class="small muted">${esc(ten.nombre_empresa)} · Plan ${esc(ten.plan_suscripcion)}</div>`:''}</div>
+      <div class="row">${me().id_rol===2?`<button class="btn sm ${S.offline?'warn':''}" id="tglNet" title="Simula zonas sin cobertura">${S.offline?'📴 Sin conexión':'📶 En línea'}</button>`:''}
+      ${me().id_rol!==4?`<button class="btn sm bell" id="bell">🔔${unread?`<span class="n">${unread}</span>`:''}</button>`:''}<button class="btn sm" id="miclave" title="Cambiar mi contraseña">🔑<span class="hide-m"> Mi contraseña</span></button><button class="btn sm" id="logout">Salir</button></div></div>
+      ${S.offline?`<div class="netbar off">📴 Modo sin conexión: sus acciones se guardan en el dispositivo (LocalStorage). ${pend} acción(es) pendientes de sincronizar.</div>`:''}
+      <div class="content" id="view"></div></div></div>
+    <div class="mobnav">${nav.map(([k,l])=>`<button data-nav="${k}" class="${S.view===k?'on':''}">${l}</button>`).join('')}</div>`;
+  root.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{S.view=b.dataset.nav;render()});
+  $('#miclave').onclick=openMiClave;
+  $('#logout').onclick=()=>{S.user=null;S.offline=false;store.del(KEY+'_session');render()};
+  const tn=$('#tglNet');if(tn)tn.onclick=()=>setOffline(!S.offline);
+  const bell=$('#bell');if(bell)bell.onclick=()=>openNotifs(notifs);
+  const V={nuevo:viewNuevo,mis:viewMis,ruta:viewRuta,hechos:viewHechos,dash:viewDash,bandeja:viewBandeja,tecnicos:viewTecnicos,inventario:viewInventario,config:viewConfig,tenants:viewTenants,usuarios:viewUsuarios,equipos:viewEquipos,personal:viewPersonal};
+  V[S.view]($('#view'));
+}
+function openNotifs(list){
+  modal(`<div class="mh"><h3>Notificaciones</h3><button class="x" data-close>×</button></div><div class="mb" style="max-height:60vh;overflow:auto">${list.length?list.slice(0,40).map(n=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)" ${n.leida?'':'class="unr"'}>
+    <div style="${n.leida?'':'font-weight:600'}">${esc(n.texto)}</div><div class="small muted">${fmtDT(n.fecha)}</div></div>`).join(''):'<div class="empty">Sin notificaciones</div>'}</div>`);
+  list.forEach(n=>n.leida=true);persist();setTimeout(()=>{const b=$('#bell .n');b&&b.remove()},0);
+}
+
+/* ---- login ---- */
+function viewLogin(){
+  const demo=DB.usuarios.map(u=>({u,t:u.id_tenant?tenantById(u.id_tenant):null}));
+  const grp={};demo.forEach(({u,t})=>{const k=t?t.nombre_empresa:'D.A.L. Tech (plataforma)';(grp[k]=grp[k]||[]).push(u)});
+  return `<div class="login"><div class="l"><div style="font-size:13px;letter-spacing:.12em;opacity:.8">D.A.L. TECH · SAAS MULTI-TENANT</div><h1 style="font-size:34px;color:#fff;margin:12px 0">Mantenimiento trazable,<br>de la falla a la firma.</h1>
+    <p style="max-width:460px;opacity:.9">Portal del solicitante, consola móvil para técnicos con operación sin señal, tablero maestro para jefaturas con alertas de sobrecarga, y control de insumos exportable a ERP.</p>
+    <div class="steps" style="max-width:460px;margin-top:22px">${ESTADOS.map(()=>'<span class="on" style="background:rgba(255,255,255,.55)"></span>').join('')}</div>
+    <div class="small" style="opacity:.8;max-width:460px">${ESTADOS.map(e=>EST_LBL[e]).join(' → ')}</div></div>
+    <div class="r"><div class="card" style="width:100%;max-width:440px"><h2>Iniciar sesión</h2>
+    <form id="lf"><label>Correo institucional</label><input type="email" id="le" required autocomplete="username"><label>Contraseña</label><input type="password" id="lp" required autocomplete="current-password">
+    <div style="margin-top:14px"><button class="btn p lg">Ingresar</button></div></form>
+    ${MODO!=='demo'?`<div class="card" style="margin-top:18px;background:#fafbfc;padding:12px"><div class="small"><b>Primer ingreso:</b> <span class="mono">admin@daltech.cl</span> / <span class="mono">demo123</span></div><div class="small muted" style="margin-top:4px">Cree las organizaciones y sus trabajadores, y cambie la contraseña en "🔑 Mi contraseña".</div></div>`:`<div style="margin-top:18px" class="small muted">Usuarios de demostración (contraseña <b class="mono">demo123</b>). Toque uno para completar:</div>
+    <div style="max-height:300px;overflow:auto;margin-top:8px">${Object.entries(grp).map(([k,us])=>`<div class="small" style="font-weight:600;margin:10px 0 4px">${esc(k)}</div>${us.map(u=>`<div class="demo-u" data-email="${esc(u.email)}"><span>${esc(u.nombre)}<br><span class="small muted">${esc(u.email)}</span></span><span class="pill st-INGRESADO">${ROLES[u.id_rol]}</span></div>`).join('')}`).join('')}</div>`}
+    <div class="row between" style="margin-top:12px"><span class="small muted">Versión 1.5${MODO==='demo'?' DEMO':''} · datos guardados en este navegador.</span><button class="btn sm" id="reset">${MODO==='demo'?'Restablecer datos demo':'Borrar todos los datos'}</button></div></div></div></div>`;
+}
+function bindLogin(){
+  document.querySelectorAll('.demo-u').forEach(d=>d.onclick=()=>{$('#le').value=d.dataset.email;$('#lp').value='demo123';$('#lp').focus()});
+  $('#lf').onsubmit=async e=>{e.preventDefault();const em=$('#le').value.trim().toLowerCase(),h=await hashPwd($('#lp').value);
+    const u=DB.usuarios.find(x=>x.email.toLowerCase()===em);
+    if(!u||u.password!==h){toast('Credenciales inválidas.','e');return}if(u.activo===false){toast('Usuario deshabilitado.','e');return}
+    S.user=u;S.view=null;store.set(KEY+'_session',String(u.id));render()};
+  $('#reset').onclick=()=>confirmBox(MODO==='demo'?'Se borrarán los datos de esta versión DEMO y se cargará nuevamente la demostración.':'<b>Se borrarán TODAS las organizaciones, usuarios y tickets</b> de esta instalación. Quedará solo el Administrador (admin@daltech.cl / demo123).',async()=>{await seed();toast(MODO==='demo'?'Datos de demostración restablecidos':'Instalación reiniciada desde cero','s');render()});
+}
+
+/* ---- SOLICITANTE ---- */
+function viewNuevo(el){
+  el.innerHTML=`<div class="grid g2"><div class="card"><h3>Reportar una falla o requerimiento</h3><p class="muted small">Complete el formulario. Recibirá un código de seguimiento y notificaciones de cada avance.</p>
+  <form id="nf"><label class="req">Título breve</label><input type="text" name="titulo" maxlength="150" placeholder="Ej.: Enchufe sin energía en box 3">
+  <div class="grid g2" style="gap:10px"><div><label class="req">Especialidad</label><select name="id_servicio"><option value="">Seleccione…</option>${q.servicios().map(s=>`<option value="${s.id}">${esc(s.nombre_servicio)}</option>`).join('')}</select></div>
+  <div><label class="req">Criticidad</label><select name="criticidad"><option value="">Seleccione…</option>${Object.keys(SLA_H).map(c=>`<option value="${c}">${CRIT_LBL[c]} — atención en ${SLA_H[c]}h</option>`).join('')}</select></div></div>
+  <label>Equipo / activo afectado (opcional)</label><select name="id_activo" id="selAct"><option value="">No aplica / no lo sé</option>${q.activos().map(a=>`<option value="${a.id}" data-u="${esc(a.ubicacion)}">${esc(a.nombre_activo)} · ${esc(a.n_serie)}</option>`).join('')}</select>
+  <label class="req">Ubicación física</label><input type="text" name="ubicacion" id="ubi" placeholder="Edificio, piso, sala">
+  <label>Descripción</label><textarea name="descripcion" placeholder="Describa qué ocurre, desde cuándo y si afecta la atención."></textarea>
+  <label>Fotografía de evidencia</label><input type="file" accept="image/*" capture="environment" id="foto"><div id="prev" style="margin-top:8px"></div>
+  <div style="margin-top:16px"><button class="btn p lg">Enviar solicitud</button></div></form></div>
+  <div class="card"><h3>¿Cómo funciona?</h3><ul class="tl">${ESTADOS.map(e=>`<li><b>${EST_LBL[e]}</b><div class="small muted">${EST_NATURAL[e]}</div></li>`).join('')}</ul>
+  <h3 style="margin-top:10px">Plazos de atención (SLA)</h3><table><tr><th>Criticidad</th><th>Plazo</th><th>Ejemplo</th></tr>
+  <tr><td>${pillC('CRITICA')}</td><td>2 horas</td><td class="small">Corte eléctrico en área clínica</td></tr><tr><td>${pillC('ALTA')}</td><td>8 horas</td><td class="small">Clima de pabellón sin funcionar</td></tr>
+  <tr><td>${pillC('MEDIA')}</td><td>24 horas</td><td class="small">Filtración menor</td></tr><tr><td>${pillC('BAJA')}</td><td>72 horas</td><td class="small">Puerta que no cierra</td></tr></table></div></div>`;
+  let foto=null;
+  $('#selAct').onchange=e=>{const o=e.target.selectedOptions[0];if(o&&o.dataset.u&&!$('#ubi').value)$('#ubi').value=o.dataset.u};
+  $('#foto').onchange=e=>{const f=e.target.files[0];if(!f)return;resizeImg(f,900).then(d=>{foto=d;$('#prev').innerHTML=`<img class="thumb" src="${d}" alt="Vista previa">`}).catch(()=>toast('No se pudo leer la imagen','e'))};
+  $('#nf').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));d.foto=foto;
+    try{const t=crearTicket(d,me());persist();
+      modal(`<div class="mh"><h3>✅ Solicitud registrada</h3><button class="x" data-close>×</button></div><div class="mb"><p>Su código de seguimiento es</p><div style="font-size:28px;font-weight:700" class="mono">${t.codigo}</div>
+      <p>Estado: ${pillE(t.estado)} · Criticidad ${pillC(t.criticidad)}</p><p class="muted">Plazo de atención: <b>${fmtDT(t.fecha_limite_sla)}</b></p></div><div class="mf"><button class="btn p" data-close id="gomis">Ver mis solicitudes</button></div>`,
+      m=>m.querySelector('#gomis').addEventListener('click',()=>{S.view='mis';render()}));e.target.reset();foto=null;$('#prev').innerHTML=''}
+    catch(err){toast(err.message,'e')}};
+}
+function resizeImg(file,max){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const img=new Image();img.onerror=rej;img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height));
+  const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.72))};img.src=r.result};r.readAsDataURL(file)})}
+function progreso(t){const i=ESTADOS.indexOf(t.estado);return `<div class="steps">${ESTADOS.map((e,j)=>`<span class="${j<=i?'on':''}" title="${EST_LBL[e]}"></span>`).join('')}</div>`}
+function viewMis(el){
+  const list=q.tickets().filter(t=>t.id_solicitante===me().id).sort((a,b)=>b.fecha_creacion-a.fecha_creacion);
+  const porFirmar=list.filter(t=>t.estado==='RESUELTO');
+  el.innerHTML=`${porFirmar.length?`<div class="card" style="border-left:4px solid var(--ok);margin-bottom:14px"><b>${porFirmar.length} trabajo(s) esperan su recepción conforme.</b> <span class="muted">Revise y firme para cerrar el ciclo.</span></div>`:''}
+  ${list.length?list.map(t=>`<div class="tcard"><div class="row between"><div><span class="mono muted">${t.codigo}</span> · <b>${esc(t.titulo)}</b></div><div class="row">${pillC(t.criticidad)} ${pillE(t.estado)}</div></div>
+  ${progreso(t)}<div class="row between"><div>${esc(EST_NATURAL[t.estado])}${t.id_tecnico?` <span class="muted">Técnico: ${esc(userById(t.id_tecnico).nombre)}</span>`:''}</div><div class="small muted">Ingresado ${fmtDT(t.fecha_creacion)}</div></div>
+  <div class="row" style="margin-top:8px"><button class="btn sm" data-det="${t.id}">Ver seguimiento</button>${t.estado==='RESUELTO'?`<button class="btn sm ok" data-conf="${t.id}">✍ Firmar recepción conforme</button><button class="btn sm" data-rech="${t.id}">No conforme</button>`:''}</div></div>`).join('')
+  :'<div class="card empty">Aún no ha reportado requerimientos.</div>'}`;
+  el.querySelectorAll('[data-det]').forEach(b=>b.onclick=()=>openTicket(+b.dataset.det));
+  el.querySelectorAll('[data-conf]').forEach(b=>b.onclick=()=>openConforme(q.ticket(+b.dataset.conf)));
+  el.querySelectorAll('[data-rech]').forEach(b=>b.onclick=()=>openRechazo(q.ticket(+b.dataset.rech)));
+}
+function openConforme(t){
+  modal(`<div class="mh"><h3>Recepción conforme · ${t.codigo}</h3><button class="x" data-close>×</button></div><div class="mb">
+  <div class="card" style="background:#fafbfc"><b>Informe técnico de cierre</b><div class="small" style="margin-top:6px"><b>Causa raíz:</b> ${esc(t.informe&&t.informe.causa)}</div><div class="small"><b>Solución:</b> ${esc(t.informe&&t.informe.solucion)}</div>
+  <div class="small muted" style="margin-top:4px">Técnico: ${esc(userById(t.id_tecnico).nombre)} · Resuelto ${fmtDT(t.fecha_resuelto)}</div></div>
+  <label class="req">Califique el servicio (1 a 10)</label><div class="rate" id="rate">${[...Array(10)].map((_,i)=>`<button type="button" data-v="${i+1}">${i+1}</button>`).join('')}</div>
+  <label>Comentario (opcional)</label><input type="text" id="com" maxlength="200">
+  <label class="req">Firma en pantalla</label><canvas class="sig" id="sig"></canvas><div class="row between"><span class="small muted">Firme con el dedo o el mouse.</span><button class="btn sm" id="clr" type="button">Limpiar</button></div></div>
+  <div class="mf"><button class="btn" data-close>Cancelar</button><button class="btn ok" id="go">Confirmar y cerrar ticket</button></div>`,(m,close)=>{
+    let nota=0;m.querySelectorAll('#rate button').forEach(b=>b.onclick=()=>{nota=+b.dataset.v;m.querySelectorAll('#rate button').forEach(x=>x.classList.toggle('on',+x.dataset.v<=nota))});
+    const pad=sigPad(m.querySelector('#sig'));m.querySelector('#clr').onclick=pad.clear;
+    m.querySelector('#go').onclick=()=>{if(pad.empty()){toast('Debe firmar en pantalla.','e');return}
+      act(()=>transition(t,'conformar',{firma:pad.data(),calificacion:nota,comentario:m.querySelector('#com').value},me()),'Recepción conforme registrada. Ticket cerrado.');if(t.estado==='RECEPCION_CONFORME')close()}})}
+function openRechazo(t){modal(`<div class="mh"><h3>Trabajo no conforme · ${t.codigo}</h3><button class="x" data-close>×</button></div><div class="mb"><p class="muted">El ticket volverá a <b>En Ejecución</b> con el mismo técnico.</p><label class="req">¿Qué quedó pendiente?</label><textarea id="mot"></textarea></div>
+  <div class="mf"><button class="btn" data-close>Cancelar</button><button class="btn bad" id="go">Devolver al técnico</button></div>`,(m,close)=>m.querySelector('#go').onclick=()=>{act(()=>transition(t,'rechazar',{motivo:m.querySelector('#mot').value},me()),'Ticket devuelto al técnico.');if(t.estado==='EN_EJECUCION')close()})}
+function sigPad(cv){const r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;const c=cv.getContext('2d');c.scale(dpr,dpr);c.lineWidth=2.2;c.lineCap='round';c.lineJoin='round';c.strokeStyle='#0d2733';
+  let draw=false,n=0,last=null;const pos=e=>{const b=cv.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top]};
+  cv.addEventListener('pointerdown',e=>{draw=true;last=pos(e);cv.setPointerCapture(e.pointerId)});cv.addEventListener('pointermove',e=>{if(!draw)return;const p=pos(e);c.beginPath();c.moveTo(...last);c.lineTo(...p);c.stroke();last=p;n++});
+  ['pointerup','pointercancel','pointerleave'].forEach(ev=>cv.addEventListener(ev,()=>draw=false));
+  return {clear:()=>{c.clearRect(0,0,cv.width,cv.height);n=0},empty:()=>n<5,data:()=>cv.toDataURL('image/png')}}
+
+/* ---- TÉCNICO ---- */
+function viewRuta(el){
+  const list=q.tickets().filter(t=>t.id_tecnico===me().id&&ACTIVOS.includes(t.estado)).sort((a,b)=>sla(a).remaining-sla(b).remaining);
+  const c=list.length;
+  el.innerHTML=`<div class="row between" style="margin-bottom:12px"><div><b>${c}</b> orden(es) activa(s) <span class="muted small">· ordenadas por urgencia SLA</span></div>${c>=UMBRAL_SOBRECARGA?'<span class="pill over">Carga alta</span>':''}</div>
+  ${c?list.map(t=>{const a=t.id_activo?actById(t.id_activo):null;const imp=q.imput(t.id);return `<div class="tcard" style="border-left:5px solid var(--${({ok:'ok',warn:'warn',late:'bad',paused:'warn'})[sla(t).st]||'line'})">
+   <div class="row between"><span class="mono muted">${t.codigo}</span><div class="row">${pillC(t.criticidad)} ${pillE(t.estado)}</div></div>
+   <h3 style="margin:6px 0 2px">${esc(t.titulo)}</h3><div class="small">📍 ${esc(t.ubicacion)}${a?` · ${esc(a.nombre_activo)} (${esc(a.n_serie)})`:''}</div>
+   <div class="small muted">${esc(servById(t.id_servicio).nombre_servicio)} · Solicitante: ${esc(userById(t.id_solicitante).nombre)}</div>
+   <div style="margin:8px 0">${slaBadge(t)}</div>
+   ${t.estado==='PENDIENTE'?`<div class="small" style="background:var(--warnSoft);padding:6px 8px;border-radius:6px;margin-bottom:8px">⏸ ${esc(t.pausas[t.pausas.length-1].motivo)} · desde ${fmtDT(t.pausas[t.pausas.length-1].inicio)}</div>`:''}
+   ${imp.length?`<div class="small muted" style="margin-bottom:8px">Insumos: ${imp.map(i=>`${i.cantidad_utilizada}× ${esc(repById(i.id_repuesto).sku)}`).join(', ')}</div>`:''}
+   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
+   ${t.estado==='ASIGNADO'?`<button class="btn ok lg" data-a="iniciar" data-id="${t.id}">▶ Iniciar trabajo en terreno</button>`:''}
+   ${t.estado==='EN_EJECUCION'?`<button class="btn warn lg" data-a="pausar" data-id="${t.id}">⏸ Pausar</button><button class="btn lg" data-a="insumo" data-id="${t.id}">📦 Imputar insumo</button><button class="btn p lg" data-a="resolver" data-id="${t.id}">✔ Resolver</button>`:''}
+   ${t.estado==='PENDIENTE'?`<button class="btn ok lg" data-a="reanudar" data-id="${t.id}">▶ Reanudar</button><button class="btn lg" data-a="insumo" data-id="${t.id}">📦 Imputar insumo</button>`:''}
+   <button class="btn lg" data-a="ver" data-id="${t.id}">Detalle</button></div></div>`}).join(''):'<div class="card empty">No tiene órdenes activas. 🎉</div>'}`;
+  el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const t=q.ticket(+b.dataset.id);const a=b.dataset.a;
+    if(a==='iniciar')act(()=>transition(t,'iniciar',{},me()),'Trabajo iniciado. Se notificó al solicitante.','Inicio '+t.codigo);
+    if(a==='reanudar')act(()=>transition(t,'reanudar',{},me()),'Trabajo reanudado; el cronómetro SLA continúa.','Reanuda '+t.codigo);
+    if(a==='pausar')openPausa(t);if(a==='resolver')openResolver(t);if(a==='insumo')openInsumo(t);if(a==='ver')openTicket(t.id)});
+}
+function openPausa(t){modal(`<div class="mh"><h3>Pausa técnica justificada · ${t.codigo}</h3><button class="x" data-close>×</button></div><div class="mb"><p class="muted small">El cronómetro SLA se congela mientras el ticket esté Pendiente.</p>
+  <label class="req">Motivo de detención</label>${MOTIVOS_PAUSA.map((m,i)=>`<label style="font-weight:400;display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="mot" value="${esc(m)}"> ${esc(m)}</label>`).join('')}
+  <label>Detalle</label><input type="text" id="det" maxlength="200" placeholder="Ej.: se solicitó repuesto a bodega central"></div>
+  <div class="mf"><button class="btn" data-close>Cancelar</button><button class="btn warn" id="go">Pausar ticket</button></div>`,(m,close)=>m.querySelector('#go').onclick=()=>{const v=m.querySelector('input[name=mot]:checked');
+  act(()=>transition(t,'pausar',{motivo:v&&v.value,detalle:m.querySelector('#det').value.trim()},me()),'Ticket en pausa justificada.','Pausa '+t.codigo);if(t.estado==='PENDIENTE')close()})}
+function openResolver(t){modal(`<div class="mh"><h3>Informe técnico de cierre · ${t.codigo}</h3><button class="x" data-close>×</button></div><div class="mb">
+  <label class="req">Causa raíz</label><textarea id="ca" placeholder="¿Qué originó la falla?"></textarea><label class="req">Solución aplicada</label><textarea id="so" placeholder="¿Qué se hizo para resolverla?"></textarea>
+  <p class="small muted">Insumos imputados: ${q.imput(t.id).map(i=>`${i.cantidad_utilizada}× ${esc(repById(i.id_repuesto).nombre)}`).join(', ')||'ninguno'}</p></div>
+  <div class="mf"><button class="btn" data-close>Cancelar</button><button class="btn p" id="go">Marcar como resuelto</button></div>`,(m,close)=>m.querySelector('#go').onclick=()=>{
+  act(()=>transition(t,'resolver',{causa:m.querySelector('#ca').value,solucion:m.querySelector('#so').value},me()),'Ticket resuelto. El solicitante debe firmar la recepción.','Resuelve '+t.codigo);if(t.estado==='RESUELTO')close()})}
+function openInsumo(t){const reps=q.repuestos();modal(`<div class="mh"><h3>Imputar insumo del pañol · ${t.codigo}</h3><button class="x" data-close>×</button></div><div class="mb">
+  <label class="req">Repuesto / insumo</label><select id="rp"><option value="">Seleccione…</option>${reps.map(r=>`<option value="${r.id}" ${r.stock<=0?'disabled':''}>${esc(r.sku)} · ${esc(r.nombre)} (stock ${r.stock})</option>`).join('')}</select>
+  <label class="req">Cantidad utilizada</label><input type="number" id="ct" min="1" step="1" value="1"><p class="small muted">Se descontará del inventario y quedará asociado de forma inmutable a esta orden.</p></div>
+  <div class="mf"><button class="btn" data-close>Cancelar</button><button class="btn p" id="go">Imputar</button></div>`,(m,close)=>m.querySelector('#go').onclick=()=>{const n=DB.ticket_repuesto.length;
+  act(()=>imputar(t,+m.querySelector('#rp').value,m.querySelector('#ct').value,me()),'Insumo imputado y descontado de bodega.','Insumo '+t.codigo);if(DB.ticket_repuesto.length>n)close()})}
+function viewHechos(el){const list=q.tickets().filter(t=>t.id_tecnico===me().id&&['RESUELTO','RECEPCION_CONFORME'].includes(t.estado)).sort((a,b)=>b.fecha_resuelto-a.fecha_resuelto);
+  const notas=list.filter(t=>t.calificacion);const prom=notas.length?notas.reduce((s,t)=>s+t.calificacion,0)/notas.length:null;const cumpl=list.length?list.filter(t=>sla(t).cumplido).length/list.length*100:null;
+  el.innerHTML=`<div class="grid g3" style="margin-bottom:14px"><div class="card kpi"><div class="lbl">Trabajos cerrados</div><div class="v">${list.length}</div></div><div class="card kpi"><div class="lbl">Cumplimiento SLA</div><div class="v">${cumpl==null?'—':fmtNum(cumpl,0)+'%'}</div></div><div class="card kpi"><div class="lbl">Satisfacción promedio</div><div class="v">${prom==null?'—':fmtNum(prom)+' / 10'}</div></div></div>
+  <div class="tbl-wrap"><table><tr><th>Código</th><th>Título</th><th>Estado</th><th>SLA</th><th>Resuelto</th><th>Nota</th></tr>${list.map(t=>`<tr class="click" data-id="${t.id}"><td class="mono">${t.codigo}</td><td>${esc(t.titulo)}</td><td>${pillE(t.estado)}</td><td>${slaBadge(t)}</td><td>${fmtDT(t.fecha_resuelto)}</td><td>${t.calificacion??'—'}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Sin registros</td></tr>'}</table></div>`;
+  el.querySelectorAll('tr[data-id]').forEach(r=>r.onclick=()=>openTicket(+r.dataset.id))}
+
+/* ---- detalle de ticket (todos los roles) ---- */
+function openTicket(id){const t=q.ticket(id);if(!t){toast('Ticket no encontrado en su organización.','e');return}
+  const s=sla(t);const a=t.id_activo?actById(t.id_activo):null;const imp=q.imput(t.id);const hist=q.hist(t.id);const rol=me().id_rol;
+  const costo=imp.reduce((x,i)=>x+i.cantidad_utilizada*i.costo_unitario,0);
+  modal(`<div class="mh"><div><span class="mono muted">${t.codigo}</span><h3 style="margin:2px 0 0">${esc(t.titulo)}</h3></div><button class="x" data-close>×</button></div>
+  <div class="mb"><div class="row" style="margin-bottom:8px">${pillE(t.estado)} ${pillC(t.criticidad)} ${slaBadge(t)}</div>${progreso(t)}
+  <div class="grid g2" style="margin-top:12px"><div>
+   <table><tr><td class="muted">Especialidad</td><td>${esc(servById(t.id_servicio).nombre_servicio)}</td></tr><tr><td class="muted">Ubicación</td><td>${esc(t.ubicacion)}</td></tr>
+   <tr><td class="muted">Activo</td><td>${a?esc(a.nombre_activo+' · '+a.n_serie):'—'}</td></tr><tr><td class="muted">Solicitante</td><td>${esc(userById(t.id_solicitante).nombre)}</td></tr>
+   <tr><td class="muted">Técnico</td><td>${t.id_tecnico?esc(userById(t.id_tecnico).nombre):'Sin asignar'}</td></tr><tr><td class="muted">Ingreso</td><td>${fmtDT(t.fecha_creacion)}</td></tr>
+   <tr><td class="muted">Límite SLA</td><td>${fmtDT(s.limite)} <span class="small muted">(${SLA_H[t.criticidad]}h + ${fmtDur(pausedMs(t,t.fecha_resuelto||Date.now()))} en pausa)</span></td></tr>
+   <tr><td class="muted">Tiempo efectivo</td><td>${fmtDur(s.consumed)}</td></tr>${t.calificacion?`<tr><td class="muted">Calificación</td><td><b>${t.calificacion}/10</b> ${esc(t.comentario_cierre||'')}</td></tr>`:''}</table>
+   ${t.descripcion?`<p style="margin-top:10px">${esc(t.descripcion)}</p>`:''}${t.foto?`<img class="thumb" src="${t.foto}" alt="Evidencia">`:''}
+   ${t.informe?`<div class="card" style="margin-top:10px;background:#fafbfc"><b>Informe técnico de cierre</b><div class="small"><b>Causa:</b> ${esc(t.informe.causa)}</div><div class="small"><b>Solución:</b> ${esc(t.informe.solucion)}</div></div>`:''}
+   ${t.firma_digital&&t.firma_digital.length>30?`<div style="margin-top:10px"><div class="small muted">Firma de conformidad</div><img src="${t.firma_digital}" style="max-width:260px;border:1px solid var(--line);border-radius:6px" alt="Firma"></div>`:''}
+  </div><div><h4>Insumos imputados</h4>${imp.length?`<table><tr><th>SKU</th><th>Cant.</th><th>Costo</th></tr>${imp.map(i=>{const r=repById(i.id_repuesto);return `<tr><td>${esc(r.sku)}<div class="small muted">${esc(r.nombre)}</div></td><td>${i.cantidad_utilizada}</td><td>${fmtCLP(i.cantidad_utilizada*i.costo_unitario)}</td></tr>`}).join('')}<tr><td colspan="2"><b>Total</b></td><td><b>${fmtCLP(costo)}</b></td></tr></table>`:'<p class="muted small">Sin insumos.</p>'}
+   <h4 style="margin-top:12px">Historial de estados (auditoría inmutable)</h4><ul class="tl">${hist.map(h=>`<li><b>${h.estado_anterior&&h.estado_anterior!==h.estado_nuevo?EST_LBL[h.estado_anterior]+' → ':''}${EST_LBL[h.estado_nuevo]}</b>
+   <div class="small">${esc(h.nota)}</div><div class="small muted">${fmtDT(h.fecha_cambio)} · ${esc(userById(h.id_usuario).nombre)}</div></li>`).join('')}</ul></div></div></div>
+  <div class="mf" id="mfa"></div>`,(m,close)=>{const f=m.querySelector('#mfa');
+    if(rol===3){if(t.estado==='INGRESADO')f.innerHTML=`<button class="btn p" id="rev">Tomar en revisión</button>`;if(['EN_REVISION','ASIGNADO'].includes(t.estado))f.innerHTML=`<button class="btn p" id="asg">${t.estado==='ASIGNADO'?'Reasignar técnico':'Asignar técnico'}</button>`}
+    f.innerHTML+=`<button class="btn" data-close>Cerrar</button>`;
+    const rv=m.querySelector('#rev');if(rv)rv.onclick=()=>{close();openRevision(t)};const as=m.querySelector('#asg');if(as)as.onclick=()=>{close();openAsignar(t)}},true)}
+
+/* ---- JEFATURA ---- */
+function openRevision(t){modal(`<div class="mh"><h3>Revisión · ${t.codigo}</h3><button class="x" data-close>×</button></div><div class="mb"><p><b>${esc(t.titulo)}</b></p><p class="small muted">${esc(t.descripcion||'')}</p>
+  <div class="grid g2" style="gap:10px"><div><label>Especialidad requerida</label><select id="sv">${q.servicios().map(s=>`<option value="${s.id}" ${s.id===t.id_servicio?'selected':''}>${esc(s.nombre_servicio)}</option>`).join('')}</select></div>
+  <div><label>Criticidad (priorización)</label><select id="cr">${Object.keys(SLA_H).map(c=>`<option value="${c}" ${c===t.criticidad?'selected':''}>${CRIT_LBL[c]} (${SLA_H[c]}h)</option>`).join('')}</select></div></div></div>
+  <div class="mf"><button class="btn" data-close>Cancelar</button><button class="btn" id="rv">Pasar a revisión</button><button class="btn p" id="rva">Revisar y asignar →</button></div>`,(m,close)=>{
+  const go=next=>{act(()=>transition(t,'revisar',{id_servicio:+m.querySelector('#sv').value,criticidad:m.querySelector('#cr').value},me()),'Ticket en revisión.');close();if(next&&t.estado==='EN_REVISION')openAsignar(t)};
+  m.querySelector('#rv').onclick=()=>go(false);m.querySelector('#rva').onclick=()=>go(true)})}
+function openAsignar(t){const tecs=q.tecnicos().map(u=>({u,c:carga(u.id)})).sort((a,b)=>a.c-b.c);
+  modal(`<div class="mh"><h3>${t.estado==='ASIGNADO'?'Reasignar':'Asignar'} técnico · ${t.codigo}</h3><button class="x" data-close>×</button></div><div class="mb"><p class="small muted">${esc(t.titulo)} · ${esc(servById(t.id_servicio).nombre_servicio)} · ${CRIT_LBL[t.criticidad]}</p>
+  <table><tr><th></th><th>Técnico</th><th>Tickets activos</th><th>Estado de carga</th></tr>${tecs.map(({u,c})=>`<tr><td><input type="radio" name="tec" value="${u.id}" ${u.id===t.id_tecnico?'checked':''}></td><td>${esc(u.nombre)}</td><td>${c}</td>
+  <td>${c>=UMBRAL_SOBRECARGA?'<span class="pill over">⚠ SOBRECARGADO</span>':c>=UMBRAL_SOBRECARGA-1?'<span class="pill cr-ALTA">Cerca del límite</span>':'<span class="pill st-RESUELTO">Disponible</span>'}</td></tr>`).join('')}</table>
+  <p class="small muted">Umbral de sobrecarga: ${UMBRAL_SOBRECARGA} o más tickets activos (Asignado, En Ejecución o Pendiente).</p><div id="warn"></div></div>
+  <div class="mf"><button class="btn" data-close>Cancelar</button><button class="btn p" id="go">Confirmar asignación</button></div>`,(m,close)=>{
+  m.querySelectorAll('input[name=tec]').forEach(r=>r.onchange=()=>{const c=carga(+r.value);m.querySelector('#warn').innerHTML=c>=UMBRAL_SOBRECARGA?`<div class="card over" style="padding:10px">Este técnico está SOBRECARGADO (${c} tickets activos). Considere otro especialista.</div>`:''});
+  m.querySelector('#go').onclick=()=>{const v=m.querySelector('input[name=tec]:checked');if(!v){toast('Seleccione un técnico.','e');return}const prev=t.id_tecnico;
+    act(()=>transition(t,'asignar',{id_tecnico:+v.value},me()),'Técnico asignado y notificado.');if(t.id_tecnico!==prev||t.estado==='ASIGNADO')close()}})}
+function viewDash(el){
+  const ym=S.filters.mes||'last30';const k=kpis(ym);
+  const meses=[...Array(6)].map((_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);return ymLocal(d)});const all=q.tickets();
+  const tiles=[
+    {lbl:'MTTR tickets críticos',v:k.mttr==null?'—':fmtNum(k.mttr)+' h',s:semaf(k.mttr,{meta:4,prec:8,dir:'low'}),meta:'Meta ≤ 4 h · precaución 4–8 h',sub:`${k.ncrit} crítico(s) resuelto(s)`},
+    {lbl:'Incumplimiento de SLA',v:k.tasaInc==null?'—':fmtNum(k.tasaInc)+'%',s:semaf(k.tasaInc,{meta:5,prec:15,dir:'low'}),meta:'Meta ≤ 5% · precaución 5–15%',sub:`${k.incumpl} de ${k.tk.length} tickets del periodo`},
+    {lbl:'Disponibilidad (uptime)',v:k.up==null?'—':fmtNum(k.up,2)+'%',s:semaf(k.up,{meta:99.9,prec:99.0,dir:'high'}),meta:'Meta ≥ 99,9%',sub:'Registrado desde monitoreo (Organización)'},
+    {lbl:'Adopción digital',v:k.adop==null?'—':fmtNum(k.adop)+'%',s:semaf(k.adop,{meta:95,prec:80,dir:'high'}),meta:'Meta ≥ 95% · precaución 80–94%',sub:`${k.tk.length} por portal · ${k.inf} informal(es)`},
+    {lbl:'Trazabilidad de insumos',v:k.traz==null?'—':fmtNum(k.traz)+'%',s:semaf(k.traz,{meta:100,prec:90,dir:'high'}),meta:'Meta 100% · precaución 90–99%',sub:k.rc==null?`${k.rd} un. imputadas · falta registrar salidas de pañol`:`${k.rd} imputadas / ${k.rc} salidas de pañol`},
+  ];
+  const porEstado=ESTADOS.map(e=>[e,all.filter(t=>t.estado===e).length]);const max=Math.max(1,...porEstado.map(x=>x[1]));
+  const vencidos=all.filter(t=>!t.fecha_resuelto&&sla(t).st==='late');const enRiesgo=all.filter(t=>!t.fecha_resuelto&&sla(t).st==='warn');
+  const sobre=q.tecnicos().filter(u=>carga(u.id)>=UMBRAL_SOBRECARGA);
+  el.innerHTML=`<div class="row between" style="margin-bottom:12px"><div class="muted">Indicadores SMART del periodo · se actualizan en tiempo real</div><div class="row"><label style="margin:0">Periodo</label><select id="mes" style="width:auto"><option value="last30">Últimos 30 días</option>${meses.map(m=>`<option value="${m}" ${m===ym?'selected':''}>${new Date(m+'-15').toLocaleDateString('es-CL',{month:'long',year:'numeric'})}</option>`).join('')}</select></div></div>
+  <div class="grid g5">${tiles.map(x=>`<div class="card kpi s-${x.s}"><div class="lbl">${x.lbl}</div><div class="v">${x.v}</div><div class="small">${x.sub}</div><div class="small muted" style="margin-top:4px">${x.meta}</div></div>`).join('')}</div>
+  <div class="grid g3" style="margin-top:14px">
+   <div class="card"><h3>Tickets por estado</h3>${porEstado.map(([e,n])=>`<div style="margin:8px 0"><div class="row between small"><span>${EST_LBL[e]}</span><b>${n}</b></div><div class="bar"><i style="width:${n/max*100}%"></i></div></div>`).join('')}</div>
+   <div class="card"><h3>Alertas operativas</h3>
+    ${vencidos.length?`<div class="small" style="color:var(--bad);font-weight:600;margin-bottom:6px">● ${vencidos.length} ticket(s) con SLA vencido</div>`:''}
+    ${vencidos.concat(enRiesgo).slice(0,6).map(t=>`<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer" data-id="${t.id}"><span><span class="mono small">${t.codigo}</span> ${esc(t.titulo)}</span>${slaBadge(t)}</div>`).join('')||'<p class="muted">Sin tickets vencidos ni en riesgo.</p>'}
+    ${sobre.length?`<div class="card over" style="margin-top:10px;padding:10px">⚠ Técnicos SOBRECARGADOS: ${sobre.map(u=>esc(u.nombre)+' ('+carga(u.id)+')').join(', ')}</div>`:''}</div>
+   <div class="card"><h3>Satisfacción (CSAT)</h3><div class="v" style="font-size:32px;font-weight:700">${k.csat==null?'—':fmtNum(k.csat)+' / 10'}</div><div class="small muted">${k.ncsat} recepción(es) conforme(s) del periodo</div>
+    <h3 style="margin-top:16px">Costo de insumos del periodo</h3><div style="font-size:24px;font-weight:700">${fmtCLP(DB.ticket_repuesto.filter(r=>q.ticket(r.id_ticket)&&r.fecha_imputacion>=monthRange(ym)[0]&&r.fecha_imputacion<monthRange(ym)[1]).reduce((s,r)=>s+r.cantidad_utilizada*r.costo_unitario,0))}</div></div></div>`;
+  $('#mes').onchange=e=>{S.filters.mes=e.target.value;render()};el.querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>openTicket(+r.dataset.id));
+}
+function filtered(){const f=S.filters;return q.tickets().filter(t=>(!f.est||t.estado===f.est)&&(!f.cr||t.criticidad===f.cr)&&(!f.sv||t.id_servicio===+f.sv)&&(!f.tec||(f.tec==='none'?!t.id_tecnico:t.id_tecnico===+f.tec))
+  &&(!f.txt||(t.codigo+' '+t.titulo+' '+t.ubicacion).toLowerCase().includes(f.txt.toLowerCase()))).sort((a,b)=>b.fecha_creacion-a.fecha_creacion)}
+function viewBandeja(el){const f=S.filters;const list=filtered();
+  el.innerHTML=`<div class="card" style="margin-bottom:12px;padding:12px"><div class="row between"><div class="row">
+   <input type="text" id="ftxt" placeholder="Buscar código, título o ubicación" value="${esc(f.txt||'')}" style="width:240px">
+   <select id="fest" style="width:auto"><option value="">Todos los estados</option>${ESTADOS.map(e=>`<option value="${e}" ${f.est===e?'selected':''}>${EST_LBL[e]}</option>`).join('')}</select>
+   <select id="fcr" style="width:auto"><option value="">Toda criticidad</option>${Object.keys(SLA_H).map(c=>`<option value="${c}" ${f.cr===c?'selected':''}>${CRIT_LBL[c]}</option>`).join('')}</select>
+   <select id="fsv" style="width:auto"><option value="">Toda especialidad</option>${q.servicios().map(s=>`<option value="${s.id}" ${+f.sv===s.id?'selected':''}>${esc(s.nombre_servicio)}</option>`).join('')}</select>
+   <select id="ftec" style="width:auto"><option value="">Todo técnico</option><option value="none" ${f.tec==='none'?'selected':''}>Sin asignar</option>${q.tecnicos().map(u=>`<option value="${u.id}" ${+f.tec===u.id?'selected':''}>${esc(u.nombre)}</option>`).join('')}</select></div>
+   <div class="row"><div class="tabs" style="margin:0;border:0"><button data-m="kanban" class="${S.listMode==='kanban'?'on':''}">Kanban</button><button data-m="lista" class="${S.listMode==='lista'?'on':''}">Lista</button></div>
+   <button class="btn sm" data-x="csv">CSV</button><button class="btn sm" data-x="xlsx">Excel</button><button class="btn sm" id="inf">+ Registrar aviso informal</button></div></div></div>
+  <div id="board"></div>`;
+  const b=$('#board');
+  if(S.listMode==='kanban'){b.innerHTML=`<div class="kanban">${ESTADOS.map(e=>{const col=list.filter(t=>t.estado===e);return `<div class="kcol"><h4><span>${EST_LBL[e]}</span><span>${col.length}</span></h4>
+    ${col.map(t=>`<div class="kcard b-${sla(t).st}" data-id="${t.id}"><div class="row between"><span class="mono small muted">${t.codigo}</span>${pillC(t.criticidad)}</div><div style="font-weight:600;margin:4px 0">${esc(t.titulo)}</div>
+    <div class="small muted">${esc(servById(t.id_servicio).nombre_servicio)}${t.id_tecnico?' · '+esc(userById(t.id_tecnico).nombre):''}</div><div style="margin-top:4px">${slaBadge(t)}</div></div>`).join('')}</div>`}).join('')}</div>`}
+  else{b.innerHTML=`<div class="tbl-wrap"><table><tr><th>Código</th><th>Título</th><th>Especialidad</th><th>Criticidad</th><th>Estado</th><th>Técnico</th><th>SLA</th><th>Ingreso</th><th></th></tr>
+    ${list.map(t=>`<tr class="click" data-id="${t.id}"><td class="mono">${t.codigo}</td><td>${esc(t.titulo)}<div class="small muted">${esc(t.ubicacion)}</div></td><td>${esc(servById(t.id_servicio).nombre_servicio)}</td><td>${pillC(t.criticidad)}</td><td>${pillE(t.estado)}</td>
+    <td>${t.id_tecnico?esc(userById(t.id_tecnico).nombre)+(carga(t.id_tecnico)>=UMBRAL_SOBRECARGA?' <span class="pill over">SOBRECARGADO</span>':''):'<span class="muted">—</span>'}</td><td>${slaBadge(t)}</td><td class="small">${fmtDT(t.fecha_creacion)}</td>
+    <td>${t.estado==='INGRESADO'?`<button class="btn sm p" data-rev="${t.id}">Revisar</button>`:t.estado==='EN_REVISION'?`<button class="btn sm p" data-asg="${t.id}">Asignar</button>`:''}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Sin resultados</td></tr>'}</table></div>`}
+  const upd=(k,v)=>{S.filters[k]=v;render()};
+  $('#ftxt').onchange=e=>upd('txt',e.target.value);$('#fest').onchange=e=>upd('est',e.target.value);$('#fcr').onchange=e=>upd('cr',e.target.value);$('#fsv').onchange=e=>upd('sv',e.target.value);$('#ftec').onchange=e=>upd('tec',e.target.value);
+  el.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{S.listMode=x.dataset.m;render()});
+  el.querySelectorAll('[data-x]').forEach(x=>x.onclick=()=>exportRows(ticketRows(list),'tickets_'+tenantById(T()).prefijo,x.dataset.x,'Tickets'));
+  el.querySelectorAll('[data-id]').forEach(r=>r.onclick=e=>{if(e.target.closest('button'))return;openTicket(+r.dataset.id)});
+  el.querySelectorAll('[data-rev]').forEach(x=>x.onclick=()=>openRevision(q.ticket(+x.dataset.rev)));el.querySelectorAll('[data-asg]').forEach(x=>x.onclick=()=>openAsignar(q.ticket(+x.dataset.asg)));
+  $('#inf').onclick=()=>modal(`<div class="mh"><h3>Registrar aviso recibido por canal informal</h3><button class="x" data-close>×</button></div><div class="mb"><p class="small muted">Sirve para medir el KPI de Adopción Digital (avisos fuera del portal).</p>
+   <label>Canal</label><select id="ic"><option>WhatsApp</option><option>Llamada telefónica</option><option>Papel / aviso verbal</option></select><label>Descripción</label><input type="text" id="id"></div>
+   <div class="mf"><button class="btn" data-close>Cancelar</button><button class="btn p" id="go">Registrar</button></div>`,(m,close)=>m.querySelector('#go').onclick=()=>{DB.informales.push({id:nextId('informales'),id_tenant:T(),canal:m.querySelector('#ic').value,descripcion:m.querySelector('#id').value,fecha:Date.now()});persist();close();toast('Aviso informal registrado','s');render()});
+}
+function viewTecnicos(el){const tecs=q.tecnicos();
+  el.innerHTML=`<div class="grid g3">${tecs.map(u=>{const mine=q.tickets().filter(t=>t.id_tecnico===u.id);const act=mine.filter(t=>ACTIVOS.includes(t.estado));const c=act.length;const res=mine.filter(t=>t.fecha_resuelto);
+   const cum=res.length?res.filter(t=>sla(t).cumplido).length/res.length*100:null;
+   return `<div class="card" style="${c>=UMBRAL_SOBRECARGA?'border:2px solid var(--bad)':''}"><div class="row between"><h3 style="margin:0">${esc(u.nombre)}</h3>${c>=UMBRAL_SOBRECARGA?'<span class="pill over">⚠ SOBRECARGADO</span>':'<span class="pill st-RESUELTO">Disponible</span>'}</div>
+   <div class="small muted">${esc(u.email)}</div><div class="bar" style="margin:10px 0 4px"><i style="width:${Math.min(100,c/UMBRAL_SOBRECARGA*100)}%;background:${c>=UMBRAL_SOBRECARGA?'var(--bad)':c>=UMBRAL_SOBRECARGA-1?'var(--warn)':'var(--ok)'}"></i></div>
+   <div class="row between small"><span>${c} activo(s) / umbral ${UMBRAL_SOBRECARGA}</span><span>SLA cumplido: ${cum==null?'—':fmtNum(cum,0)+'%'}</span></div>
+   <div style="margin-top:8px">${act.map(t=>`<div class="row between small" style="padding:4px 0;border-top:1px solid var(--line);cursor:pointer" data-id="${t.id}"><span><span class="mono">${t.codigo}</span> ${esc(t.titulo)}</span>${pillE(t.estado)}</div>`).join('')||'<div class="small muted">Sin órdenes activas</div>'}</div></div>`}).join('')}</div>`;
+  el.querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>openTicket(+r.dataset.id))}
+function viewInventario(el){const reps=q.repuestos();const tab=S.filters.invTab||'stock';const rows=consumoRows(true);const total=rows.reduce((s,r)=>s+r.costo_total,0);
+  el.innerHTML=`<div class="tabs"><button data-t="stock" class="${tab==='stock'?'on':''}">Stock de bodega</button><button data-t="consumo" class="${tab==='consumo'?'on':''}">Consumo por ticket / exportación ERP</button></div><div id="tb"></div>`;
+  const tb=$('#tb');
+  if(tab==='stock'){tb.innerHTML=`<div class="row between" style="margin-bottom:10px"><span class="muted">${reps.length} ítems · ${reps.filter(r=>r.stock<=r.stock_minimo).length} bajo stock mínimo</span><div class="row"><button class="btn sm p" id="impRep">⬆ Importar Excel/CSV</button><button class="btn sm" id="newrep">+ Nuevo repuesto</button><button class="btn sm" data-sx="csv">CSV</button><button class="btn sm" data-sx="xlsx">Excel</button></div></div>
+   <div class="tbl-wrap"><table><tr><th>SKU</th><th>Descripción</th><th>Stock</th><th>Mínimo</th><th>Costo unitario</th><th>Valorizado</th><th></th></tr>${reps.map(r=>`<tr><td class="mono">${esc(r.sku)}</td><td>${esc(r.nombre)}</td>
+   <td>${r.stock<=r.stock_minimo?`<span class="pill cr-CRITICA">${r.stock}</span>`:r.stock}</td><td>${r.stock_minimo}</td><td>${fmtCLP(r.costo_unitario)}</td><td>${fmtCLP(r.stock*r.costo_unitario)}</td><td><button class="btn sm" data-in="${r.id}">+ Ingreso</button></td></tr>`).join('')}</table></div>
+   <p class="small muted">La plataforma no genera órdenes de compra automáticas ante quiebres de stock (fuera de alcance); sólo alerta en rojo.</p>`;
+   tb.querySelectorAll('[data-in]').forEach(b=>b.onclick=()=>{const r=repById(+b.dataset.in);modal(`<div class="mh"><h3>Ingreso a bodega · ${esc(r.sku)}</h3><button class="x" data-close>×</button></div><div class="mb"><label>Unidades recibidas</label><input type="number" id="n" min="1" value="10"></div><div class="mf"><button class="btn" data-close>Cancelar</button><button class="btn p" id="go">Registrar</button></div>`,
+     (m,close)=>m.querySelector('#go').onclick=()=>{const n=parseInt(m.querySelector('#n').value,10);if(!(n>0)){toast('Cantidad inválida','e');return}r.stock+=n;persist();close();toast('Stock actualizado','s');render()})});
+   tb.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>exportRows(reps.map(r=>({sku:r.sku,descripcion:r.nombre,stock:r.stock,stock_minimo:r.stock_minimo,costo_unitario:r.costo_unitario,valorizado:r.stock*r.costo_unitario})),'stock_'+tenantById(T()).prefijo,b.dataset.sx,'Stock'));
+   $('#impRep').onclick=openImportInsumos;
+   $('#newrep').onclick=()=>modal(`<div class="mh"><h3>Nuevo repuesto</h3><button class="x" data-close>×</button></div><div class="mb"><div class="grid g2" style="gap:10px"><div><label class="req">SKU</label><input type="text" id="s"></div><div><label class="req">Costo unitario (CLP)</label><input type="number" id="c" min="0"></div></div>
+     <label class="req">Descripción</label><input type="text" id="d"><div class="grid g2" style="gap:10px"><div><label>Stock inicial</label><input type="number" id="st" value="0" min="0"></div><div><label>Stock mínimo</label><input type="number" id="mi" value="5" min="0"></div></div></div>
+     <div class="mf"><button class="btn" data-close>Cancelar</button><button class="btn p" id="go">Guardar</button></div>`,(m,close)=>m.querySelector('#go').onclick=()=>{const v=id=>m.querySelector(id).value.trim();
+     if(!v('#s')||!v('#d')||v('#c')===''){toast('Complete SKU, descripción y costo.','e');return}if(q.repuestos().some(r=>r.sku.toLowerCase()===v('#s').toLowerCase())){toast('El SKU ya existe.','e');return}
+     DB.repuestos.push({id:nextId('repuestos'),id_tenant:T(),sku:v('#s').toUpperCase(),nombre:v('#d'),stock:Math.max(0,parseInt(v('#st'),10)||0),stock_minimo:Math.max(0,parseInt(v('#mi'),10)||0),costo_unitario:Math.max(0,Number(v('#c'))),unidad:'un'});persist();close();toast('Repuesto creado','s');render()});
+  }else{tb.innerHTML=`<div class="card" style="margin-bottom:12px"><div class="row between"><div><b>Exportación para ERP (SAP / Softland)</b><div class="small muted">Consumos de tickets Resueltos y con Recepción Conforme. Archivo plano, sin conexión directa a la base del ERP.</div></div>
+   <div class="row"><button class="btn p" data-ex="csv">⬇ CSV</button><button class="btn p" data-ex="xlsx">⬇ Excel</button><button class="btn p" data-ex="json">⬇ JSON</button></div></div></div>
+   <div class="tbl-wrap"><table><tr><th>Ticket</th><th>Fecha</th><th>SKU</th><th>Descripción</th><th>Cant.</th><th>Costo unit.</th><th>Total</th><th>Técnico</th></tr>${rows.map(r=>`<tr><td class="mono">${r.codigo_ticket}</td><td class="small">${fmtDT(Date.parse(r.fecha_imputacion))}</td><td class="mono">${esc(r.sku)}</td><td>${esc(r.descripcion)}</td><td>${r.cantidad}</td><td>${fmtCLP(r.costo_unitario)}</td><td>${fmtCLP(r.costo_total)}</td><td>${esc(r.tecnico)}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Sin consumos en tickets cerrados</td></tr>'}
+   ${rows.length?`<tr><td colspan="6"><b>Total</b></td><td><b>${fmtCLP(total)}</b></td><td></td></tr>`:''}</table></div>`;
+   tb.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>exportRows(rows,'consumo_insumos_ERP_'+tenantById(T()).prefijo,b.dataset.ex,'Consumos'))}
+  el.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.filters.invTab=b.dataset.t;render()});
+}
+function viewConfig(el){const ten=tenantById(T());const ym=ymLocal();
+  el.innerHTML=`<div class="grid g2"><div class="card"><h3>Datos de la organización</h3><table><tr><td class="muted">Razón social</td><td>${esc(ten.nombre_empresa)}</td></tr><tr><td class="muted">RUT</td><td>${esc(ten.rut_empresa)}</td></tr><tr><td class="muted">Plan</td><td>${esc(ten.plan_suscripcion)}</td></tr><tr><td class="muted">Prefijo de tickets</td><td class="mono">${esc(ten.prefijo)}</td></tr></table>
+   <h4 style="margin-top:14px">Especialidades</h4><div class="small">${q.servicios().map(s=>esc(s.nombre_servicio)).join(' · ')}</div></div>
+   <div class="card"><h3>Datos para KPI del mes (${ym})</h3><label>Disponibilidad registrada por monitoreo (%)</label><input type="number" step="0.01" min="0" max="100" id="up" value="${DB.uptime[T()+'|'+ym]??''}">
+   <label>Unidades retiradas físicamente del pañol (RC)</label><input type="number" min="0" id="rc" value="${DB.salidas_panol[T()+'|'+ym]??''}"><div style="margin-top:10px"><button class="btn p" id="sv">Guardar</button></div></div></div>`;
+  $('#sv').onclick=()=>{const u=$('#up').value,r=$('#rc').value;if(u!==''&&(+u<0||+u>100)){toast('Disponibilidad debe estar entre 0 y 100','e');return}
+    if(u==='')delete DB.uptime[T()+'|'+ym];else DB.uptime[T()+'|'+ym]=+u;if(r==='')delete DB.salidas_panol[T()+'|'+ym];else DB.salidas_panol[T()+'|'+ym]=Math.max(0,parseInt(r,10));persist();toast('Datos guardados','s')};
+}
+
+
+/* ---- importación masiva de insumos (Excel / CSV, compatible con exportaciones ERP) ---- */
+const IMP_ALIAS={
+  sku:['sku','codigo','código','cod','material','codigo_material','código material','item','articulo','artículo','cod_articulo','part number','numero de parte'],
+  nombre:['descripcion','descripción','nombre','texto breve','texto breve de material','detalle','glosa','producto','insumo','repuesto'],
+  stock:['stock','cantidad','existencia','existencias','saldo','unidades','stock actual','libre utilizacion','libre utilización','cantidad disponible'],
+  stock_minimo:['stock_minimo','stock mínimo','stock minimo','minimo','mínimo','punto de pedido','stock de seguridad'],
+  costo_unitario:['costo_unitario','costo unitario','costo','precio','precio unitario','valor unitario','costo promedio','pmp','precio medio'],
+};
+const normH=h=>String(h||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[_\-.]+/g,' ').replace(/\s+/g,' ').trim();
+function mapCols(headers){const m={};headers.forEach((h,i)=>{const n=normH(h);for(const[k,al]of Object.entries(IMP_ALIAS)){if(m[k]==null&&al.some(a=>normH(a)===n))m[k]=i}});return m}
+function parseNum(v){if(typeof v==='number')return v;let s=String(v??'').replace(/[$\s]/g,'').replace(/CLP/i,'');if(!s)return null;
+  if(s.includes('.')&&s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(s.includes(','))s=s.replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+  const n=Number(s);return Number.isFinite(n)?n:NaN}
+function parseCSV(text){text=text.replace(/^﻿/,'');const first=text.split(/\r?\n/)[0]||'';const sep=[';','\t',','].map(c=>[c,first.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=[];let row=[],cell='',q=false;for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+    else if(c==='"')q=true;else if(c===sep){row.push(cell);cell=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}else cell+=c}
+  if(cell!==''||row.length){row.push(cell);rows.push(row)}return rows}
+async function leerTabla(file){const ext=file.name.split('.').pop().toLowerCase();
+  if(['xlsx','xls','xlsm','ods'].includes(ext)){if(!window.XLSX)throw new Error('Para leer Excel se necesita conexión a internet. Guarde el archivo como CSV e inténtelo de nuevo.');
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:'',blankrows:true})}
+  if(['csv','txt','tsv'].includes(ext))return parseCSV(await file.text());throw new Error('Formato no soportado. Use .xlsx, .xls o .csv')}
+function analizarImport(tabla,modo){
+  // la fila de encabezados puede no ser la primera (reportes ERP suelen traer títulos arriba)
+  let hi=tabla.findIndex(r=>{const m=mapCols(r);return m.sku!=null&&(m.nombre!=null||m.stock!=null)});
+  if(hi<0)throw new Error('No se encontró una fila de encabezados con al menos SKU/Código y Descripción o Stock. Descargue la plantilla para ver el formato.');
+  const cols=mapCols(tabla[hi]);const existentes=new Map(q.repuestos().map(r=>[r.sku.toUpperCase(),r]));const vistos=new Set();
+  const filas=tabla.slice(hi+1).map((r,i)=>[r,i]).filter(([r])=>r.some(x=>String(x).trim()!=='')).map(([r,i])=>{const g=k=>cols[k]==null?'':r[cols[k]];const f={linea:hi+i+2,sku:String(g('sku')).trim().toUpperCase(),nombre:String(g('nombre')).trim(),
+    stock:parseNum(g('stock')),stock_minimo:parseNum(g('stock_minimo')),costo_unitario:parseNum(g('costo_unitario')),errores:[]};
+    if(!f.sku)f.errores.push('sin SKU');else if(f.sku.length>30)f.errores.push('SKU muy largo');
+    if(vistos.has(f.sku))f.errores.push('SKU repetido en el archivo');vistos.add(f.sku);
+    const ex=existentes.get(f.sku);f.accion=ex?'actualiza':'nuevo';f.actual=ex;
+    if(!ex&&!f.nombre)f.errores.push('falta descripción');if(!ex&&f.costo_unitario==null)f.errores.push('falta costo');
+    if(f.stock!=null&&(Number.isNaN(f.stock)||f.stock<0||!Number.isInteger(f.stock)))f.errores.push('stock inválido');
+    if(f.stock_minimo!=null&&(Number.isNaN(f.stock_minimo)||f.stock_minimo<0))f.errores.push('mínimo inválido');
+    if(f.costo_unitario!=null&&(Number.isNaN(f.costo_unitario)||f.costo_unitario<0))f.errores.push('costo inválido');
+    if(ex&&f.stock!=null&&!Number.isNaN(f.stock)){f.stock_final=modo==='sumar'?ex.stock+f.stock:f.stock}else f.stock_final=ex?ex.stock:(f.stock||0);
+    return f});
+  return {cols,filas,detectadas:Object.keys(cols)};
+}
+function aplicarImport(filas){let n=0,u=0;for(const f of filas){if(f.errores.length)continue;
+  if(f.actual){const r=f.actual;r.stock=f.stock_final;if(f.nombre)r.nombre=f.nombre.slice(0,150);if(f.stock_minimo!=null)r.stock_minimo=Math.round(f.stock_minimo);if(f.costo_unitario!=null)r.costo_unitario=f.costo_unitario;u++}
+  else{DB.repuestos.push({id:nextId('repuestos'),id_tenant:T(),sku:f.sku,nombre:f.nombre.slice(0,150),stock:f.stock_final,stock_minimo:f.stock_minimo!=null?Math.round(f.stock_minimo):Math.max(1,Math.round(f.stock_final*.15)),costo_unitario:f.costo_unitario,unidad:'un'});n++}}
+  persist();return {n,u}}
+function plantillaInsumos(fmt){const rows=[{sku:'ELE-0100',descripcion:'Interruptor diferencial 2x25A',stock:15,stock_minimo:3,costo_unitario:24900},{sku:'GAS-0300',descripcion:'Llave de paso 3/4"',stock:40,stock_minimo:8,costo_unitario:7500}];
+  const name='plantilla_insumos';if(fmt==='xlsx'&&window.XLSX){const ws=XLSX.utils.json_to_sheet(rows);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Insumos');
+    return saveFile(name+'.xlsx',new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]),'')}return saveFile(name+'.csv',toCSV(rows),'text/csv;charset=utf-8')}
+function openImportInsumos(){let analisis=null,modo='sumar',archivo=null;
+  modal(`<div class="mh"><h3>Importar insumos desde Excel o CSV</h3><button class="x" data-close>×</button></div><div class="mb">
+   <div class="card" style="background:#fafbfc;padding:12px"><b>1. Prepare el archivo</b><div class="small muted" style="margin:4px 0 8px">Columnas: <span class="mono">sku, descripcion, stock, stock_minimo, costo_unitario</span>. También reconoce encabezados típicos de SAP/Softland (Material, Texto breve, Libre utilización, Precio medio…) y separador ; o ,.</div>
+   <div class="row"><button class="btn sm" id="tplx">⬇ Plantilla Excel</button><button class="btn sm" id="tplc">⬇ Plantilla CSV</button></div></div>
+   <label>2. ¿Qué hacer con el stock de los SKU que ya existen?</label>
+   <label style="font-weight:400;display:flex;gap:8px;align-items:center;margin:4px 0"><input type="radio" name="modo" value="sumar" checked> <span><b>Sumar</b> al stock actual <span class="muted small">(recepción de compra / ingreso a bodega)</span></span></label>
+   <label style="font-weight:400;display:flex;gap:8px;align-items:center;margin:4px 0"><input type="radio" name="modo" value="reemplazar"> <span><b>Reemplazar</b> por la cantidad del archivo <span class="muted small">(inventario inicial / toma de inventario)</span></span></label>
+   <label>3. Seleccione el archivo</label><input type="file" id="fimp" accept=".xlsx,.xls,.csv,.txt"><div id="prevImp" style="margin-top:12px"></div></div>
+   <div class="mf"><button class="btn" data-close>Cancelar</button><button class="btn p" id="goImp" disabled>Importar</button></div>`,(m,close)=>{
+   const prev=m.querySelector('#prevImp'),go=m.querySelector('#goImp');
+   m.querySelector('#tplx').onclick=()=>plantillaInsumos('xlsx');m.querySelector('#tplc').onclick=()=>plantillaInsumos('csv');
+   const analizar=async()=>{if(!archivo)return;go.disabled=true;prev.innerHTML='<span class="muted">Leyendo archivo…</span>';
+     try{analisis=analizarImport(await leerTabla(archivo),modo)}catch(e){analisis=null;prev.innerHTML=`<div class="card over" style="padding:10px">${esc(e.message)}</div>`;return}
+     const f=analisis.filas,ok=f.filter(x=>!x.errores.length),bad=f.filter(x=>x.errores.length);const nuevos=ok.filter(x=>x.accion==='nuevo').length;
+     const nombres={sku:'SKU',nombre:'Descripción',stock:'Stock',stock_minimo:'Stock mínimo',costo_unitario:'Costo'};
+     prev.innerHTML=`<div class="row" style="margin-bottom:8px"><span class="pill st-RESUELTO">${nuevos} nuevos</span><span class="pill st-EN_REVISION">${ok.length-nuevos} a actualizar</span>${bad.length?`<span class="pill cr-CRITICA">${bad.length} con errores (se omitirán)</span>`:''}</div>
+      <div class="small muted" style="margin-bottom:6px">Columnas reconocidas: ${analisis.detectadas.map(k=>nombres[k]).join(', ')}</div>
+      <div class="tbl-wrap" style="max-height:300px"><table><tr><th>Fila</th><th>SKU</th><th>Descripción</th><th>Stock</th><th>Costo</th><th>Resultado</th></tr>
+      ${[...bad,...ok].slice(0,300).map(x=>`<tr><td class="small muted">${x.linea}</td><td class="mono">${esc(x.sku)}</td><td>${esc(x.nombre||(x.actual&&x.actual.nombre)||'')}</td>
+       <td>${x.errores.length?'':x.actual?`${x.actual.stock} → <b>${x.stock_final}</b>`:`<b>${x.stock_final}</b>`}</td><td>${x.costo_unitario!=null&&!Number.isNaN(x.costo_unitario)?fmtCLP(x.costo_unitario):'—'}</td>
+       <td>${x.errores.length?`<span class="pill cr-CRITICA">${esc(x.errores.join(', '))}</span>`:x.accion==='nuevo'?'<span class="pill st-RESUELTO">Nuevo</span>':'<span class="pill st-EN_REVISION">Actualiza</span>'}</td></tr>`).join('')}</table></div>
+      ${f.length>300?`<div class="small muted">Mostrando 300 de ${f.length} filas.</div>`:''}`;
+     go.disabled=!ok.length;go.textContent=ok.length?`Importar ${ok.length} insumo(s)`:'Nada que importar'};
+   m.querySelector('#fimp').onchange=e=>{archivo=e.target.files[0];analizar()};
+   m.querySelectorAll('input[name=modo]').forEach(r=>r.onchange=()=>{modo=r.value;analizar()});
+   go.onclick=()=>{if(!analisis)return;const {n,u}=aplicarImport(analisis.filas);close();toast(`Importación lista: ${n} nuevo(s), ${u} actualizado(s).`,'s');render()}},true)}
+
+/* ---- gestión de usuarios (Jefatura: su organización · Administrador: todas) ---- */
+const EMAIL_RE=/^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+function validarCambioUsuario(u,{id_rol,activo}){
+  const activos=DB.tickets.filter(t=>t.id_tecnico===u.id&&ACTIVOS.includes(t.estado)).length;
+  if(u.id_rol===2&&activos&&((id_rol!=null&&id_rol!==2)||activo===false))return `${u.nombre} tiene ${activos} ticket(s) activo(s). Reasígnelos antes de ${activo===false?'desactivarlo':'cambiarle el rol'}.`;
+  const jefes=DB.usuarios.filter(x=>x.id_tenant===u.id_tenant&&x.id_rol===3&&x.activo!==false&&x.id!==u.id).length;
+  if(u.id_rol===3&&!jefes&&((id_rol!=null&&id_rol!==3)||activo===false))return 'La organización debe conservar al menos un usuario de Jefatura activo.';
+  if(me()&&u.id===me().id&&(activo===false||(id_rol!=null&&id_rol!==u.id_rol)))return 'No puede desactivarse ni cambiarse el rol a sí mismo.';
+  return null;
+}
+function viewPersonal(el){usersPanel(el,T())}
+function usersPanel(el,scope){ // scope = id_tenant, o null para todas las organizaciones (Administrador)
+  const f=S.filters;const orgF=scope??(f.uOrg?+f.uOrg:null);const rolF=f.uRol?+f.uRol:null;
+  const list=DB.usuarios.filter(u=>u.id_rol!==4&&(orgF==null||u.id_tenant===orgF)&&(rolF==null||u.id_rol===rolF)).sort((a,b)=>(a.id_tenant-b.id_tenant)||(b.id_rol-a.id_rol)||a.nombre.localeCompare(b.nombre));
+  const orgSel=(name,val,all)=>`<select ${name} style="width:auto">${all?'<option value="">Todas las organizaciones</option>':''}${DB.tenants.map(t=>`<option value="${t.id}" ${val===t.id?'selected':''}>${esc(t.nombre_empresa)}</option>`).join('')}</select>`;
+  el.innerHTML=`<div class="grid gsplit"><div>
+   <div class="row" style="margin-bottom:10px">${scope==null?orgSel('id="fOrg"',orgF,true):''}<select id="fRol" style="width:auto"><option value="">Todos los roles</option>${[3,2,1].map(r=>`<option value="${r}" ${rolF===r?'selected':''}>${ROLES[r]}</option>`).join('')}</select>
+   <span class="muted small">${list.length} usuario(s)</span></div>
+   <div class="tbl-wrap"><table><tr><th>Nombre</th><th>Correo</th><th>Rol</th>${scope==null?'<th>Organización</th>':''}<th>Estado</th><th>Acciones</th></tr>
+   ${list.map(u=>`<tr style="${u.activo===false?'opacity:.55':''}"><td>${esc(u.nombre)}${u.id_rol===2?`<div class="small muted">${carga(u.id)} ticket(s) activo(s)</div>`:''}</td><td class="small">${esc(u.email)}</td><td>${ROLES[u.id_rol]}</td>
+   ${scope==null?`<td class="small">${esc(tenantById(u.id_tenant).nombre_empresa)}</td>`:''}<td>${u.activo===false?'<span class="pill cr-CRITICA">Inactivo</span>':'<span class="pill st-RESUELTO">Activo</span>'}</td>
+   <td><div class="row nw" style="gap:4px"><button class="btn sm" data-ed="${u.id}">Editar</button><button class="btn sm" data-tg="${u.id}">${u.activo===false?'Activar':'Desactivar'}</button><button class="btn sm" data-rp="${u.id}" title="Restablecer contraseña a demo123">🔑</button></div></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Sin usuarios</td></tr>'}</table></div></div>
+   <div class="card"><h3>Registrar trabajador</h3><form id="uf">
+   ${scope==null?`<label class="req">Organización</label>${orgSel('name="org" style="width:100%"',orgF,false)}`:''}
+   <label class="req">Nombre completo</label><input type="text" name="nombre" maxlength="100"><label class="req">Correo institucional</label><input type="email" name="email" maxlength="100">
+   <label class="req">Rol</label><select name="rol"><option value="1">Solicitante (reporta fallas)</option><option value="2">Técnico (atiende en terreno)</option><option value="3">Jefatura (administra la organización)</option></select>
+   <label>Contraseña inicial</label><input type="text" name="pwd" placeholder="demo123" maxlength="60"><p class="small muted">Si la deja vacía será <span class="mono">demo123</span>. El trabajador puede cambiarla desde "🔑 Mi contraseña".</p>
+   <button class="btn p lg">Crear usuario</button></form></div></div>`;
+  const fo=$('#fOrg');if(fo)fo.onchange=e=>{S.filters.uOrg=e.target.value;render()};$('#fRol').onchange=e=>{S.filters.uRol=e.target.value;render()};
+  $('#uf').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+    const ok=await createUser(d.nombre,d.email,+d.rol,scope??+d.org,d.pwd);if(ok){S.filters.uRol='';render()}};
+  el.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>openEditUser(userById(+b.dataset.ed)));
+  el.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const u=userById(+b.dataset.tg);const nuevo=u.activo===false;
+    const err=validarCambioUsuario(u,{activo:nuevo});if(err){toast(err,'e');return}
+    confirmBox(`¿${nuevo?'Activar':'Desactivar'} a <b>${esc(u.nombre)}</b>?${nuevo?'':' No podrá iniciar sesión, pero su historial se conserva.'}`,()=>{u.activo=nuevo;persist();toast(`Usuario ${nuevo?'activado':'desactivado'}`,'s');render()})});
+  el.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>{const u=userById(+b.dataset.rp);
+    confirmBox(`¿Restablecer la contraseña de <b>${esc(u.nombre)}</b> a <span class="mono">demo123</span>?`,async()=>{u.password=await hashPwd('demo123');persist();toast('Contraseña restablecida a demo123','s')})});
+}
+function openEditUser(u){
+  modal(`<div class="mh"><h3>Editar usuario</h3><button class="x" data-close>×</button></div><div class="mb">
+   <label class="req">Nombre completo</label><input type="text" id="en" value="${esc(u.nombre)}" maxlength="100"><label class="req">Correo</label><input type="email" id="ee" value="${esc(u.email)}" maxlength="100">
+   <label>Rol</label><select id="er">${[1,2,3].map(r=>`<option value="${r}" ${u.id_rol===r?'selected':''}>${ROLES[r]}</option>`).join('')}</select></div>
+   <div class="mf"><button class="btn" data-close>Cancelar</button><button class="btn p" id="go">Guardar cambios</button></div>`,(m,close)=>m.querySelector('#go').onclick=()=>{
+   const nombre=m.querySelector('#en').value.trim(),email=m.querySelector('#ee').value.trim().toLowerCase(),rol=+m.querySelector('#er').value;
+   if(!nombre||!EMAIL_RE.test(email)){toast('Ingrese nombre y correo válido.','e');return}
+   if(DB.usuarios.some(x=>x.id!==u.id&&x.email.toLowerCase()===email)){toast('Ese correo ya está registrado.','e');return}
+   const err=validarCambioUsuario(u,{id_rol:rol});if(err){toast(err,'e');return}
+   Object.assign(u,{nombre,email,id_rol:rol});persist();close();toast('Usuario actualizado','s');render()})}
+async function createUser(nombre,email,rol,idT,pwd){nombre=(nombre||'').trim();email=(email||'').trim().toLowerCase();pwd=(pwd||'').trim()||'demo123';
+  if(!idT||!tenantById(idT)){toast('Seleccione la organización.','e');return false}
+  if(![1,2,3].includes(rol)){toast('Rol inválido.','e');return false}
+  if(!nombre||!EMAIL_RE.test(email)){toast('Ingrese nombre y correo válido.','e');return false}
+  if(pwd.length<6){toast('La contraseña debe tener al menos 6 caracteres.','e');return false}
+  if(DB.usuarios.some(u=>u.email.toLowerCase()===email)){toast('Ese correo ya está registrado.','e');return false}
+  DB.usuarios.push({id:nextId('usuarios'),id_rol:rol,id_tenant:idT,nombre,email,password:await hashPwd(pwd),activo:true});persist();
+  toast(`Usuario creado: ${email} · contraseña ${pwd}`,'s');return true}
+function openMiClave(){
+  modal(`<div class="mh"><h3>Cambiar mi contraseña</h3><button class="x" data-close>×</button></div><form id="pf"><div class="mb">
+   <label class="req">Contraseña actual</label><input type="password" id="pa" autocomplete="current-password"><label class="req">Nueva contraseña</label><input type="password" id="pn" autocomplete="new-password">
+   <label class="req">Repita la nueva contraseña</label><input type="password" id="pc" autocomplete="new-password"><p class="small muted">Mínimo 6 caracteres.</p></div>
+   <div class="mf"><button type="button" class="btn" data-close>Cancelar</button><button class="btn p">Cambiar contraseña</button></div></form>`,(m,close)=>m.querySelector('#pf').onsubmit=async e=>{e.preventDefault();
+   const a=m.querySelector('#pa').value,n=m.querySelector('#pn').value,c=m.querySelector('#pc').value;
+   if((await hashPwd(a))!==me().password){toast('La contraseña actual no es correcta.','e');return}
+   if(n.length<6){toast('La nueva contraseña debe tener al menos 6 caracteres.','e');return}if(n!==c){toast('Las contraseñas nuevas no coinciden.','e');return}
+   if(n===a){toast('La nueva contraseña debe ser distinta de la actual.','e');return}
+   me().password=await hashPwd(n);persist();close();toast('Contraseña actualizada','s')})}
+
+/* ---- equipos y activos (Jefatura) ---- */
+function viewEquipos(el){const list=q.activos().sort((a,b)=>a.nombre_activo.localeCompare(b.nombre_activo));const usos=a=>DB.tickets.filter(t=>t.id_activo===a.id).length;
+  el.innerHTML=`<div class="grid gsplit"><div class="tbl-wrap"><table><tr><th>Equipo / activo</th><th>N° serie / inventario</th><th>Ubicación</th><th>Tickets</th><th>Acciones</th></tr>
+   ${list.map(a=>`<tr><td>${esc(a.nombre_activo)}</td><td class="mono">${esc(a.n_serie)}</td><td class="small">${esc(a.ubicacion)}</td><td>${usos(a)}</td>
+   <td><div class="row nw" style="gap:4px"><button class="btn sm" data-ea="${a.id}">Editar</button><button class="btn sm" data-da="${a.id}" ${usos(a)?'disabled title="Tiene tickets asociados: no se puede eliminar"':''}>Eliminar</button></div></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Aún no hay equipos registrados.</td></tr>'}</table></div>
+   <div class="card"><h3>Registrar equipo o activo</h3><form id="af">${activoFields({})}<div style="margin-top:14px"><button class="btn p lg">Registrar</button></div></form>
+   <p class="small muted">Los equipos aparecen en el formulario del solicitante, que puede elegirlos al reportar una falla; la ubicación se completa sola.</p></div></div>`;
+  $('#af').onsubmit=e=>{e.preventDefault();const d=leerActivo(e.target,null);if(!d)return;DB.activos.push({id:nextId('activos'),id_tenant:T(),...d});persist();toast('Equipo registrado','s');render()};
+  el.querySelectorAll('[data-ea]').forEach(b=>b.onclick=()=>{const a=actById(+b.dataset.ea);modal(`<div class="mh"><h3>Editar equipo</h3><button class="x" data-close>×</button></div><form id="ef"><div class="mb">${activoFields(a)}</div>
+    <div class="mf"><button type="button" class="btn" data-close>Cancelar</button><button class="btn p">Guardar</button></div></form>`,(m,close)=>m.querySelector('#ef').onsubmit=e=>{e.preventDefault();const d=leerActivo(e.target,a.id);if(!d)return;Object.assign(a,d);persist();close();toast('Equipo actualizado','s');render()})});
+  el.querySelectorAll('[data-da]').forEach(b=>b.onclick=()=>{const a=actById(+b.dataset.da);if(usos(a))return;
+    confirmBox(`¿Eliminar <b>${esc(a.nombre_activo)}</b>?`,()=>{DB.activos=DB.activos.filter(x=>x.id!==a.id);persist();toast('Equipo eliminado','s');render()})});
+}
+const activoFields=a=>`<label class="req">Nombre del equipo o sala</label><input type="text" name="nombre_activo" maxlength="100" value="${esc(a.nombre_activo||'')}" placeholder="Ej.: Caldera central">
+  <label class="req">N° de serie / código de inventario</label><input type="text" name="n_serie" maxlength="50" value="${esc(a.n_serie||'')}" placeholder="Ej.: CAL-001">
+  <label class="req">Ubicación física</label><input type="text" name="ubicacion" maxlength="100" value="${esc(a.ubicacion||'')}" placeholder="Edificio, piso, sala">`;
+function leerActivo(form,idActual){const d=Object.fromEntries(new FormData(form));Object.keys(d).forEach(k=>d[k]=d[k].trim());d.n_serie=d.n_serie.toUpperCase();
+  if(!d.nombre_activo||!d.n_serie||!d.ubicacion){toast('Complete nombre, número de serie y ubicación.','e');return null}
+  if(q.activos().some(x=>x.id!==idActual&&x.n_serie.toUpperCase()===d.n_serie)){toast('Ya existe un equipo con ese número de serie.','e');return null}return d}
+
+/* ---- ADMINISTRADOR SAAS ---- */
+function viewTenants(el){
+  el.innerHTML=`<div class="grid g2"><div class="card"><h3>Organizaciones suscritas</h3><div class="tbl-wrap"><table><tr><th>Organización</th><th>RUT</th><th>Plan</th><th>Usuarios</th><th>Tickets</th></tr>
+  ${DB.tenants.map(t=>`<tr><td>${esc(t.nombre_empresa)}<div class="small muted mono">${esc(t.prefijo)}</div></td><td class="mono">${esc(t.rut_empresa)}</td><td>${esc(t.plan_suscripcion)}</td><td><button class="btn sm" data-org="${t.id}">${DB.usuarios.filter(u=>u.id_tenant===t.id).length} · gestionar</button></td><td>${DB.tickets.filter(x=>x.id_tenant===t.id).length}</td></tr>`).join('')}</table></div>
+  <p class="small muted">Cada organización está aislada lógicamente por <span class="mono">id_tenant</span>: sus usuarios no ven datos de otras empresas.</p></div>
+  <div class="card"><h3>Alta de nueva organización (onboarding por RUT)</h3><form id="tf"><label class="req">Razón social</label><input type="text" name="n"><label class="req">RUT empresa</label><input type="text" name="r" placeholder="76.123.456-7">
+  <div class="grid g2" style="gap:10px"><div><label>Plan</label><select name="p"><option>Estándar</option><option>Premium</option></select></div><div><label class="req">Prefijo tickets (3 letras)</label><input type="text" name="x" maxlength="4"></div></div>
+  <h4 style="margin-top:12px">Usuario de Jefatura inicial</h4><div class="grid g2" style="gap:10px"><input type="text" name="jn" placeholder="Nombre"><input type="email" name="je" placeholder="correo"></div>
+  <div style="margin-top:14px"><button class="btn p">Crear organización</button></div></form></div></div>`;
+  el.querySelectorAll('[data-org]').forEach(b=>b.onclick=()=>{S.filters.uOrg=b.dataset.org;S.filters.uRol='';S.view='usuarios';render()});
+  $('#tf').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+    if(!d.n.trim()){toast('Ingrese la razón social.','e');return}if(!rutValido(d.r)){toast('RUT inválido (verifique el dígito verificador).','e');return}
+    const rut=rutNorm(d.r);if(DB.tenants.some(t=>t.rut_empresa===rut)){toast('Ya existe una organización con ese RUT.','e');return}
+    const px=d.x.trim().toUpperCase();if(!/^[A-Z]{2,4}$/.test(px)||DB.tenants.some(t=>t.prefijo===px)){toast('Prefijo inválido o en uso.','e');return}
+    if(!d.jn.trim()||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.je)||DB.usuarios.some(u=>u.email.toLowerCase()===d.je.toLowerCase())){toast('Datos de jefatura inválidos o correo en uso.','e');return}
+    const t={id:nextId('tenants'),nombre_empresa:d.n.trim(),rut_empresa:rut,plan_suscripcion:d.p,prefijo:px,correlativo:0,creado:Date.now()};DB.tenants.push(t);
+    ['Climatización','Electricidad','Gasfitería','Redes y TI','Infraestructura'].forEach(n=>DB.servicios.push({id:nextId('servicios'),id_tenant:t.id,nombre_servicio:n,descripcion:''}));
+    DB.usuarios.push({id:nextId('usuarios'),id_rol:3,id_tenant:t.id,nombre:d.jn.trim(),email:d.je.trim().toLowerCase(),password:await hashPwd('demo123'),activo:true});
+    persist();toast(`Organización ${t.nombre_empresa} creada. Jefatura: ${d.je} / demo123. Ahora registre a sus trabajadores.`,'s');S.filters.uOrg=String(t.id);S.filters.uRol='';S.view='usuarios';render()};
+}
+function viewUsuarios(el){usersPanel(el,null)}
+
+/* ---------- arranque ---------- */
+(async function init(){
+  try{const raw=store.get(KEY);DB=raw?JSON.parse(raw):null}catch(e){DB=null}
+  if(!DB||DB.version!==1)await seed();
+  const sid=store.get(KEY+'_session');if(sid){const u=DB.usuarios.find(x=>x.id===+sid);if(u)S.user=u}
+  render();
+  // Refresco de cronómetros SLA: sólo en vistas de seguimiento y nunca mientras el usuario escribe
+  const VISTAS_REFRESCO=['ruta','hechos','mis','dash','bandeja','tecnicos'];
+  document.addEventListener('input',e=>{if(e.target.closest('#view'))S.dirty=true},true);
+  setInterval(()=>{const a=document.activeElement;const escribiendo=a&&a.closest&&a.closest('#view')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    if(me()&&!document.querySelector('.ov')&&VISTAS_REFRESCO.includes(S.view)&&!S.dirty&&!escribiendo)render()},30000);
+})();
+</script>
+</body>
+</html>
