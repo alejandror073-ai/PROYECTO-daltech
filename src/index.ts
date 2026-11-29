@@ -10,6 +10,8 @@ import { authRouter } from './routes/auth';
 import { ticketsRouter } from './routes/tickets';
 import { gestionRouter } from './routes/gestion';
 import { usuariosRouter } from './routes/usuarios';
+import { datosRouter } from './routes/datos';
+import { prepararBase } from './bootstrap';
 import { pool } from './db';
 
 const app = express();
@@ -61,6 +63,7 @@ app.get('/api/monitor/status', async (req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/tickets', autenticar, ticketsRouter);
+app.use('/api', autenticar, datosRouter);
 app.use('/api', autenticar, gestionRouter);
 app.use('/api', autenticar, usuariosRouter);
 
@@ -74,4 +77,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 const port = Number(process.env.PORT || 3000);
-app.listen(port, () => console.log(`API D.A.L. Tech escuchando en :${port}`));
+// Prepara la base (tablas y datos demo la primera vez) y luego atiende peticiones
+prepararBase()
+  .catch(e => console.error('No se pudo preparar la base de datos:', e))
+  .finally(() => app.listen(port, () => console.log(`API D.A.L. Tech escuchando en :${port}`)));

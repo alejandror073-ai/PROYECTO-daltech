@@ -115,6 +115,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:#f7fafc}
 .empty{padding:30px;text-align:center;color:var(--muted)}
 .bar{height:8px;background:#e8edf2;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--brand2)}
 .copyarea{width:100%;min-height:180px;font-family:ui-monospace,monospace;font-size:12px}
+.srvov{position:fixed;inset:0;background:rgba(244,247,250,.78);display:flex;align-items:center;justify-content:center;z-index:9999}
+.srvbox{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 24px;box-shadow:0 8px 30px rgba(0,0,0,.15);display:flex;gap:12px;align-items:center;font-weight:600;color:var(--brand);max-width:90vw}
+.spin{width:20px;height:20px;border:3px solid #cfe3e8;border-top-color:var(--brand);border-radius:50%;animation:srvspin .8s linear infinite;flex:none}@keyframes srvspin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -170,7 +173,7 @@ async function hashPwd(p){try{const b=await crypto.subtle.digest('SHA-256',new T
 let MEM=null;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return MEM&&MEM[k]}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){MEM=MEM||{};MEM[k]=v;return false}},del(k){try{localStorage.removeItem(k)}catch(e){if(MEM)delete MEM[k]}}};
 let DB=null;
-function persist(){const ok=store.set(KEY,JSON.stringify(DB));if(!ok&&!persist.warned){persist.warned=true;toast('Almacenamiento local no disponible o lleno: los datos se mantendrán sólo en esta sesión.','e')}}
+/* persist(): ver capa de conexión con el servidor */
 function nextId(t){DB.seq[t]=(DB.seq[t]||0)+1;return DB.seq[t]}
 
 /* ---------- sesión (equivalente a payload JWT: id_usuario, id_rol, id_tenant) ---------- */
@@ -228,7 +231,7 @@ const TRANS={
 };
 function logHist(t,ant,nuevo,actor,nota,when){DB.historial.push({id:nextId('historial'),id_ticket:t.id,estado_anterior:ant,estado_nuevo:nuevo,fecha_cambio:when,id_usuario:actor.id,nota:nota||''})}
 function notify(idUser,idTicket,txt,when){if(!idUser)return;DB.notificaciones.push({id:nextId('notif'),id_usuario:idUser,id_ticket:idTicket,texto:txt,fecha:when,leida:false})}
-function transition(t,accion,p,actor,when=Date.now()){
+function transition_local(t,accion,p,actor,when=Date.now()){
   const r=TRANS[accion];if(!r)throw new Error('Acción desconocida');
   if(actor.id_tenant!==t.id_tenant)throw new Error('Acceso denegado: el ticket pertenece a otra organización.');
   if(actor.id_rol!==r.rol)throw new Error('Su rol no permite esta acción.');
@@ -258,7 +261,7 @@ function transition(t,accion,p,actor,when=Date.now()){
   if(accion==='rechazar')notify(t.id_tecnico,t.id,`${t.codigo} fue devuelto por el solicitante: ${p.motivo}`,when);
   return t;
 }
-function crearTicket(d,actor,when=Date.now()){
+function crearTicket_local(d,actor,when=Date.now()){
   if(!d.titulo||!d.titulo.trim())throw new Error('El título es obligatorio.');
   if(!d.id_servicio)throw new Error('Seleccione la especialidad.');if(!SLA_H[d.criticidad])throw new Error('Seleccione la criticidad.');
   if(!d.ubicacion||!d.ubicacion.trim())throw new Error('Indique la ubicación física.');
@@ -271,7 +274,7 @@ function crearTicket(d,actor,when=Date.now()){
   DB.usuarios.filter(u=>u.id_tenant===actor.id_tenant&&u.id_rol===3).forEach(j=>notify(j.id,t.id,`Nuevo ticket ${t.codigo} (${CRIT_LBL[t.criticidad]}): ${t.titulo}`,when));
   return t;
 }
-function imputar(t,idRep,cant,actor,when=Date.now()){
+function imputar_local(t,idRep,cant,actor,when=Date.now()){
   if(t.id_tecnico!==actor.id)throw new Error('Sólo el técnico asignado imputa insumos.');
   if(!['EN_EJECUCION','PENDIENTE'].includes(t.estado))throw new Error('Sólo se imputan insumos con el ticket En Ejecución o Pendiente.');
   const r=repById(idRep);cant=Number(cant);if(!r||r.id_tenant!==t.id_tenant)throw new Error('Repuesto inválido.');
@@ -425,7 +428,7 @@ const NAV={
   3:[['dash','📊 Dashboard KPI'],['bandeja','🗂 Consola maestra'],['tecnicos','👷 Carga de técnicos'],['inventario','📦 Bodega e insumos'],['equipos','🏭 Equipos y activos'],['personal','👥 Trabajadores'],['config','⚙ Organización']],
   4:[['tenants','🏢 Organizaciones'],['usuarios','👥 Trabajadores']],
 };
-function render(){
+function render_local(){
   const root=$('#root');S.dirty=false;
   if(me()&&me().activo===false){S.user=null;store.del(KEY+'_session');toast('Su usuario fue desactivado.','e')}
   if(!me()){root.innerHTML=viewLogin();bindLogin();return}
@@ -458,7 +461,7 @@ function openNotifs(list){
 }
 
 /* ---- login ---- */
-function viewLogin(){
+function viewLogin_local(){
   const demo=DB.usuarios.map(u=>({u,t:u.id_tenant?tenantById(u.id_tenant):null}));
   const grp={};demo.forEach(({u,t})=>{const k=t?t.nombre_empresa:'D.A.L. Tech (plataforma)';(grp[k]=grp[k]||[]).push(u)});
   return `<div class="login"><div class="l"><div style="font-size:13px;letter-spacing:.12em;opacity:.8">D.A.L. TECH · SAAS MULTI-TENANT</div><h1 style="font-size:34px;color:#fff;margin:12px 0">Mantenimiento trazable,<br>de la falla a la firma.</h1>
@@ -472,7 +475,7 @@ function viewLogin(){
     <div style="max-height:300px;overflow:auto;margin-top:8px">${Object.entries(grp).map(([k,us])=>`<div class="small" style="font-weight:600;margin:10px 0 4px">${esc(k)}</div>${us.map(u=>`<div class="demo-u" data-email="${esc(u.email)}"><span>${esc(u.nombre)}<br><span class="small muted">${esc(u.email)}</span></span><span class="pill st-INGRESADO">${ROLES[u.id_rol]}</span></div>`).join('')}`).join('')}</div>`}
     <div class="row between" style="margin-top:12px"><span class="small muted">Versión 1.5${MODO==='demo'?' DEMO':''} · datos guardados en este navegador.</span><button class="btn sm" id="reset">${MODO==='demo'?'Restablecer datos demo':'Borrar todos los datos'}</button></div></div></div></div>`;
 }
-function bindLogin(){
+function bindLogin_local(){
   document.querySelectorAll('.demo-u').forEach(d=>d.onclick=()=>{$('#le').value=d.dataset.email;$('#lp').value='demo123';$('#lp').focus()});
   $('#lf').onsubmit=async e=>{e.preventDefault();const em=$('#le').value.trim().toLowerCase(),h=await hashPwd($('#lp').value);
     const u=DB.usuarios.find(x=>x.email.toLowerCase()===em);
@@ -585,7 +588,7 @@ function viewHechos(el){const list=q.tickets().filter(t=>t.id_tecnico===me().id&
   el.querySelectorAll('tr[data-id]').forEach(r=>r.onclick=()=>openTicket(+r.dataset.id))}
 
 /* ---- detalle de ticket (todos los roles) ---- */
-function openTicket(id){const t=q.ticket(id);if(!t){toast('Ticket no encontrado en su organización.','e');return}
+function openTicket_local(id){const t=q.ticket(id);if(!t){toast('Ticket no encontrado en su organización.','e');return}
   const s=sla(t);const a=t.id_activo?actById(t.id_activo):null;const imp=q.imput(t.id);const hist=q.hist(t.id);const rol=me().id_rol;
   const costo=imp.reduce((x,i)=>x+i.cantidad_utilizada*i.costo_unitario,0);
   modal(`<div class="mh"><div><span class="mono muted">${t.codigo}</span><h3 style="margin:2px 0 0">${esc(t.titulo)}</h3></div><button class="x" data-close>×</button></div>
@@ -847,7 +850,7 @@ async function createUser(nombre,email,rol,idT,pwd){nombre=(nombre||'').trim();e
   if(!nombre||!EMAIL_RE.test(email)){toast('Ingrese nombre y correo válido.','e');return false}
   if(pwd.length<6){toast('La contraseña debe tener al menos 6 caracteres.','e');return false}
   if(DB.usuarios.some(u=>u.email.toLowerCase()===email)){toast('Ese correo ya está registrado.','e');return false}
-  DB.usuarios.push({id:nextId('usuarios'),id_rol:rol,id_tenant:idT,nombre,email,password:await hashPwd(pwd),activo:true});persist();
+  DB.usuarios.push({id:nextId('usuarios'),id_rol:rol,id_tenant:idT,nombre,email,password:'',_pwd:pwd,activo:true});persist();
   toast(`Usuario creado: ${email} · contraseña ${pwd}`,'s');return true}
 function openMiClave(){
   modal(`<div class="mh"><h3>Cambiar mi contraseña</h3><button class="x" data-close>×</button></div><form id="pf"><div class="mb">
@@ -855,10 +858,10 @@ function openMiClave(){
    <label class="req">Repita la nueva contraseña</label><input type="password" id="pc" autocomplete="new-password"><p class="small muted">Mínimo 6 caracteres.</p></div>
    <div class="mf"><button type="button" class="btn" data-close>Cancelar</button><button class="btn p">Cambiar contraseña</button></div></form>`,(m,close)=>m.querySelector('#pf').onsubmit=async e=>{e.preventDefault();
    const a=m.querySelector('#pa').value,n=m.querySelector('#pn').value,c=m.querySelector('#pc').value;
-   if((await hashPwd(a))!==me().password){toast('La contraseña actual no es correcta.','e');return}
+   
    if(n.length<6){toast('La nueva contraseña debe tener al menos 6 caracteres.','e');return}if(n!==c){toast('Las contraseñas nuevas no coinciden.','e');return}
    if(n===a){toast('La nueva contraseña debe ser distinta de la actual.','e');return}
-   me().password=await hashPwd(n);persist();close();toast('Contraseña actualizada','s')})}
+   try{await api('POST','/api/mi-cuenta/password',{actual:a,nueva:n});close();toast('Contraseña actualizada','s')}catch(err){toast(err.message,'e')}})}
 
 /* ---- equipos y activos (Jefatura) ---- */
 function viewEquipos(el){const list=q.activos().sort((a,b)=>a.nombre_activo.localeCompare(b.nombre_activo));const usos=a=>DB.tickets.filter(t=>t.id_activo===a.id).length;
@@ -902,17 +905,198 @@ function viewTenants(el){
 }
 function viewUsuarios(el){usersPanel(el,null)}
 
+/* =====================================================================
+   CONEXIÓN CON EL SERVIDOR (API REST + PostgreSQL)
+   La base de datos del servidor es la fuente de verdad. La pantalla conserva su lógica
+   y, tras cada acción, el cambio se envía a la API y los datos se vuelven a cargar.
+   ===================================================================== */
+const API_URL=String(window.DALTECH_API||new URLSearchParams(location.search).get('api')||'https://proyecto-daltech.onrender.com').replace(/\/+$/,'');
+const LOCAL_BASE=1e9;                       // ids locales (aún no guardados) parten desde aquí
+const TOKEN_KEY='daltech_token',EXTRAS_KEY='daltech_srv_extras_v1';
+let TOKEN=null,QUEUE=[],SNAP=null,syncing=false,flushTimer=null,again=false;
+const FOTOS={},FIRMAS={},REMAP={tenant:{}};
+const emptyDB=()=>({version:1,seq:{},tenants:[],usuarios:[],servicios:[],activos:[],repuestos:[],tickets:[],historial:[],ticket_repuesto:[],notificaciones:[],informales:[],uptime:{},salidas_panol:{},pendingSync:[]});
+
+/* ---------- aviso de espera ---------- */
+function showOv(msg){let o=document.getElementById('srvov');if(!o){o=document.createElement('div');o.id='srvov';o.className='srvov';document.body.appendChild(o)}
+  o.innerHTML='<div class="srvbox"><div class="spin"></div><div>'+esc(msg)+'</div></div>'}
+function hideOv(){const o=document.getElementById('srvov');o&&o.remove()}
+
+/* ---------- cliente de la API ---------- */
+async function api(method,path,body){
+  const h={'Content-Type':'application/json'};if(TOKEN)h.Authorization='Bearer '+TOKEN;
+  let res;
+  try{res=await fetch(API_URL+path,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body)})}
+  catch(e){const er=new Error('No se pudo conectar con el servidor. Revise su conexión e intente nuevamente.');er.network=true;throw er}
+  let data=null;try{data=await res.json()}catch(e){}
+  if(!res.ok){
+    let msg=(data&&data.error)||('Error del servidor ('+res.status+')');
+    if(data&&Array.isArray(data.detalle)&&data.detalle[0]){const d0=data.detalle[0];msg+=': '+(d0.path&&d0.path.length?d0.path.join('.')+' — ':'')+d0.message}
+    const er=new Error(msg);er.status=res.status;
+    if(res.status===401&&TOKEN&&path!=='/api/auth/login')sesionExpirada();
+    throw er}
+  return data}
+function sesionExpirada(){TOKEN=null;store.del(TOKEN_KEY);S.user=null;S.view=null;QUEUE=[];DB=emptyDB();toast('Su sesión expiró o fue cerrada. Inicie sesión nuevamente.','e');render()}
+function doLogout(){TOKEN=null;store.del(TOKEN_KEY);S.user=null;S.offline=false;S.view=null;QUEUE=[];DB=emptyDB();render()}
+
+/* ---------- datos locales de apoyo (no existen en el servidor) ---------- */
+function loadExtras(){try{const r=store.get(EXTRAS_KEY);const o=r?JSON.parse(r):{};return{notificaciones:o.notificaciones||[],informales:o.informales||[],uptime:o.uptime||{},salidas_panol:o.salidas_panol||{}}}
+  catch(e){return{notificaciones:[],informales:[],uptime:{},salidas_panol:{}}}}
+function saveExtras(){if(!DB)return;store.set(EXTRAS_KEY,JSON.stringify({notificaciones:DB.notificaciones.slice(-200),informales:DB.informales,uptime:DB.uptime,salidas_panol:DB.salidas_panol}))}
+
+/* ---------- carga desde el servidor ---------- */
+function tomarSnap(){
+  SNAP={usuarios:{},activos:{},repuestos:{}};
+  DB.usuarios.forEach(u=>SNAP.usuarios[u.id]={nombre:u.nombre,email:u.email,id_rol:u.id_rol,activo:u.activo!==false,password:u.password||''});
+  DB.activos.forEach(a=>SNAP.activos[a.id]={nombre_activo:a.nombre_activo,n_serie:a.n_serie,ubicacion:a.ubicacion});
+  DB.repuestos.forEach(r=>SNAP.repuestos[r.id]={nombre:r.nombre,stock:r.stock,stock_minimo:r.stock_minimo,costo_unitario:r.costo_unitario})}
+function avisarCambios(prev,yo){
+  if(!prev||!yo)return;const now=Date.now();
+  DB.tickets.forEach(t=>{const antes=prev[t.id];
+    if(antes===undefined){
+      if(yo.id_rol===3&&t.id_solicitante!==yo.id)notify(yo.id,t.id,`Nuevo ticket ${t.codigo} (${CRIT_LBL[t.criticidad]}): ${t.titulo}`,now);
+      if(yo.id_rol===2&&t.id_tecnico===yo.id)notify(yo.id,t.id,`Nueva orden asignada: ${t.codigo} — ${t.titulo}`,now);return}
+    const [est,tec]=antes.split('|');
+    if(yo.id_rol===1&&est!==t.estado)notify(yo.id,t.id,`${t.codigo}: ${EST_NATURAL[t.estado]}`,now);
+    if(yo.id_rol===2&&t.id_tecnico===yo.id&&String(t.id_tecnico)!==tec)notify(yo.id,t.id,`Nueva orden asignada: ${t.codigo} — ${t.titulo}`,now)})}
+async function cargarDatos(){
+  const d=await api('GET','/api/datos');
+  const mismo=S.user&&S.user.id===d.me.id&&DB&&DB.tickets.length;
+  const prev=mismo?Object.fromEntries(DB.tickets.map(t=>[t.id,t.estado+'|'+(t.id_tecnico||'')])):null;
+  const n=emptyDB(),ex=loadExtras();
+  n.tenants=d.tenants;n.usuarios=d.usuarios.map(u=>({...u,password:''}));n.servicios=d.servicios;n.activos=d.activos;n.repuestos=d.repuestos;
+  n.tickets=d.tickets.map(t=>({...t,foto:FOTOS[t.id]||null,firma_digital:FIRMAS[t.id]||null}));
+  n.historial=d.historial;n.ticket_repuesto=d.ticket_repuesto;
+  n.notificaciones=ex.notificaciones;n.informales=ex.informales;n.uptime=ex.uptime;n.salidas_panol=ex.salidas_panol;
+  ['tenants','usuarios','servicios','activos','repuestos','tickets','historial','ticket_repuesto','notificaciones','notif','informales'].forEach(k=>n.seq[k]=LOCAL_BASE);
+  DB=n;S.user={...d.me,password:''};
+  tomarSnap();avisarCambios(prev,S.user);saveExtras();
+  if(S.filters&&S.filters.uOrg&&REMAP.tenant[S.filters.uOrg]){S.filters.uOrg=String(REMAP.tenant[S.filters.uOrg])}}
+
+/* ---------- las acciones locales se registran para enviarlas al servidor ---------- */
+function crearTicket(d,actor,when){const t=crearTicket_local(d,actor,when);QUEUE.push({k:'crear',d:{...d}});return t}
+function transition(t,accion,p,actor,when){const r=transition_local(t,accion,p,actor,when);QUEUE.push({k:'accion',id:t.id,accion,p:{...(p||{})}});return r}
+function imputar(t,idRep,cant,actor,when){imputar_local(t,idRep,cant,actor,when);QUEUE.push({k:'insumo',id:t.id,id_repuesto:Number(idRep),cantidad:Number(cant)})}
+
+/* ---------- cambios directos (usuarios, equipos, bodega, organizaciones): se detectan por diferencia ---------- */
+function buildOps(){
+  const ops=[...QUEUE];if(!SNAP)return ops;
+  const nuevosT=DB.tenants.filter(t=>t.id>=LOCAL_BASE);
+  nuevosT.forEach(t=>{const j=DB.usuarios.find(u=>u.id>=LOCAL_BASE&&u.id_tenant===t.id&&u.id_rol===3);
+    const body={nombre_empresa:t.nombre_empresa,rut_empresa:t.rut_empresa,plan_suscripcion:t.plan_suscripcion,prefijo_ticket:t.prefijo};
+    if(j){body.jefatura_nombre=j.nombre;body.jefatura_email=j.email}
+    ops.push({k:'tenant',localId:t.id,body})});
+  DB.usuarios.forEach(u=>{
+    if(u.id>=LOCAL_BASE){if(nuevosT.some(t=>t.id===u.id_tenant))return;
+      ops.push({k:'user_new',body:{nombre:u.nombre,email:u.email,id_rol:u.id_rol,id_tenant:u.id_tenant,password:u._pwd||'demo123'}});return}
+    const s=SNAP.usuarios[u.id];if(!s)return;const b={};
+    if(u.nombre!==s.nombre)b.nombre=u.nombre;if(u.email!==s.email)b.email=u.email;if(u.id_rol!==s.id_rol)b.id_rol=u.id_rol;
+    if((u.activo!==false)!==s.activo)b.activo=u.activo!==false;if((u.password||'')!==s.password)b.reset_password=true;
+    if(Object.keys(b).length)ops.push({k:'user_patch',id:u.id,body:b})});
+  DB.activos.forEach(a=>{const body={nombre_activo:a.nombre_activo,n_serie:a.n_serie,ubicacion:a.ubicacion};
+    if(a.id>=LOCAL_BASE){ops.push({k:'activo_new',body});return}
+    const s=SNAP.activos[a.id];if(s&&(s.nombre_activo!==a.nombre_activo||s.n_serie!==a.n_serie||s.ubicacion!==a.ubicacion))ops.push({k:'activo_put',id:a.id,body})});
+  Object.keys(SNAP.activos).forEach(id=>{if(!DB.activos.some(a=>String(a.id)===id))ops.push({k:'activo_del',id:Number(id)})});
+  const dec={};QUEUE.filter(o=>o.k==='insumo').forEach(o=>dec[o.id_repuesto]=(dec[o.id_repuesto]||0)+o.cantidad);
+  const fila=r=>({sku:r.sku,nombre:r.nombre,stock:Math.max(0,Math.round(r.stock)),stock_minimo:Math.max(0,Math.round(r.stock_minimo||0)),costo_unitario:Number(r.costo_unitario)});
+  const filas=[];
+  DB.repuestos.forEach(r=>{if(r.id>=LOCAL_BASE){filas.push(fila(r));return}
+    const s=SNAP.repuestos[r.id];if(!s)return;
+    if(r.stock!==s.stock-(dec[r.id]||0)||r.nombre!==s.nombre||r.stock_minimo!==s.stock_minimo||r.costo_unitario!==s.costo_unitario)filas.push(fila(r))});
+  if(filas.length)ops.push({k:'repuestos',filas});
+  return ops}
+async function runOp(op){
+  switch(op.k){
+    case 'crear':{const d=op.d;const b={titulo:String(d.titulo).trim(),ubicacion:String(d.ubicacion).trim(),criticidad:d.criticidad,id_servicio:Number(d.id_servicio)};
+      if(d.descripcion&&String(d.descripcion).trim())b.descripcion=String(d.descripcion).trim();if(d.id_activo)b.id_activo=Number(d.id_activo);if(d.foto)b.foto_url=d.foto;
+      await api('POST','/api/tickets',b);break}
+    case 'accion':{const p=op.p||{};const b={};
+      switch(op.accion){
+        case 'revisar':if(p.id_servicio)b.id_servicio=Number(p.id_servicio);if(p.criticidad)b.criticidad=p.criticidad;break;
+        case 'asignar':b.id_tecnico=Number(p.id_tecnico);break;
+        case 'pausar':b.motivo=p.motivo;if(p.detalle)b.detalle=p.detalle;break;
+        case 'resolver':b.causa_raiz=String(p.causa).trim();b.solucion=String(p.solucion).trim();break;
+        case 'conformar':b.firma_digital=p.firma;b.calificacion=Number(p.calificacion);break;
+        case 'rechazar':b.motivo=String(p.motivo).trim();break}
+      await api('POST','/api/tickets/'+op.id+'/acciones/'+op.accion,b);
+      if(op.accion==='conformar')FIRMAS[op.id]=p.firma;break}
+    case 'insumo':await api('POST','/api/tickets/'+op.id+'/insumos',{id_repuesto:op.id_repuesto,cantidad:op.cantidad});break;
+    case 'tenant':{const r=await api('POST','/api/tenants',op.body);REMAP.tenant[op.localId]=r.id_tenant;break}
+    case 'user_new':await api('POST','/api/usuarios',op.body);break;
+    case 'user_patch':await api('PATCH','/api/usuarios/'+op.id,op.body);break;
+    case 'activo_new':await api('POST','/api/activos',op.body);break;
+    case 'activo_put':await api('PUT','/api/activos/'+op.id,op.body);break;
+    case 'activo_del':await api('DELETE','/api/activos/'+op.id);break;
+    case 'repuestos':await api('POST','/api/repuestos/importar',{modo:'reemplazar',filas:op.filas});break}}
+async function flush(){
+  if(syncing){again=true;return}
+  const ops=buildOps();
+  if(!ops.length){saveExtras();return}
+  syncing=true;showOv('Guardando en el servidor…');
+  let fallo=null;
+  for(const op of ops){try{await runOp(op)}catch(e){fallo=e;break}}
+  QUEUE=[];
+  try{await cargarDatos()}catch(e){if(!fallo)fallo=e}
+  syncing=false;hideOv();
+  if(fallo)toast(fallo.message,'e');
+  render();
+  if(again){again=false;persist()}}
+/* cada vez que la pantalla "guarda", se sincroniza con el servidor (salvo en modo sin conexión) */
+function persist(){saveExtras();if(!TOKEN||S.offline)return;clearTimeout(flushTimer);flushTimer=setTimeout(flush,0)}
+
+/* ---------- actualización ---------- */
+async function refrescar(manual){
+  if(!TOKEN||syncing||S.offline||QUEUE.length)return;
+  try{if(manual)showOv('Actualizando datos…');await cargarDatos();if(manual)hideOv();render();if(manual)toast('Datos actualizados','s')}
+  catch(e){if(manual){hideOv();toast(e.message,'e')}}}
+
+/* ---------- pantalla de ingreso ---------- */
+const DEMO_USERS=[['Administrador SaaS','admin@daltech.cl',4],['Jefatura','jefatura@hospital.demo',3],['Técnico','cmunoz@hospital.demo',2],['Técnico','jsoto@hospital.demo',2],['Técnico','rperez@hospital.demo',2],['Solicitante','acontreras@hospital.demo',1],['Solicitante','pvaldes@hospital.demo',1]];
+function viewLogin(){
+  return `<div class="login"><div class="l"><div style="font-size:13px;letter-spacing:.12em;opacity:.8">D.A.L. TECH · SAAS MULTI-TENANT</div><h1 style="font-size:34px;color:#fff;margin:12px 0">Mantenimiento trazable,<br>de la falla a la firma.</h1>
+    <p style="max-width:460px;opacity:.9">Portal del solicitante, consola móvil para técnicos con operación sin señal, tablero maestro para jefaturas con alertas de sobrecarga, y control de insumos exportable a ERP.</p>
+    <div class="steps" style="max-width:460px;margin-top:22px">${ESTADOS.map(()=>'<span class="on" style="background:rgba(255,255,255,.55)"></span>').join('')}</div>
+    <div class="small" style="opacity:.8;max-width:460px">${ESTADOS.map(e=>EST_LBL[e]).join(' → ')}</div></div>
+    <div class="r"><div class="card" style="width:100%;max-width:440px"><h2>Iniciar sesión</h2>
+    <form id="lf"><label>Correo institucional</label><input type="email" id="le" required autocomplete="username"><label>Contraseña</label><input type="password" id="lp" required autocomplete="current-password">
+    <div style="margin-top:14px"><button class="btn p lg">Ingresar</button></div></form>
+    <div style="margin-top:18px" class="small muted">Usuarios de demostración (contraseña <b class="mono">demo123</b>). Toque uno para completar:</div>
+    <div style="max-height:300px;overflow:auto;margin-top:8px">${DEMO_USERS.map(([n,e,r])=>`<div class="demo-u" data-email="${esc(e)}"><span>${esc(n)}<br><span class="small muted">${esc(e)}</span></span><span class="pill st-INGRESADO">${ROLES[r]}</span></div>`).join('')}</div>
+    <div class="small muted" style="margin-top:12px">Los datos se guardan en el servidor (base PostgreSQL). La primera conexión puede tardar hasta 1 minuto mientras el servidor despierta.</div></div></div></div>`}
+function bindLogin(){
+  document.querySelectorAll('.demo-u').forEach(d=>d.onclick=()=>{$('#le').value=d.dataset.email;$('#lp').value='demo123';$('#lp').focus()});
+  $('#lf').onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;
+    showOv('Conectando con el servidor… (la primera vez puede tardar hasta 1 minuto)');
+    try{const r=await api('POST','/api/auth/login',{email:$('#le').value.trim(),password:$('#lp').value});
+      TOKEN=r.token;store.set(TOKEN_KEY,TOKEN);S.user=null;S.view=null;DB=emptyDB();await cargarDatos();hideOv();render()}
+    catch(err){hideOv();btn.disabled=false;toast(err.message,'e')}}}
+
+/* ---------- ajustes sobre pantallas existentes ---------- */
+function render(){
+  render_local();
+  const lo=$('#logout');
+  if(lo){lo.onclick=doLogout;
+    if(!$('#refreshSrv')){const b=document.createElement('button');b.className='btn sm';b.id='refreshSrv';b.title='Actualizar datos desde el servidor';b.innerHTML='↻<span class="hide-m"> Actualizar</span>';b.onclick=()=>refrescar(true);lo.parentNode.insertBefore(b,lo)}}}
+function openTicket(id){
+  const t=DB.tickets.find(x=>x.id===id);
+  if(TOKEN&&t&&((t.tiene_foto&&!t.foto)||(t.tiene_firma&&!t.firma_digital))){
+    api('GET','/api/tickets/'+id).then(r=>{if(r.foto_url)FOTOS[id]=r.foto_url;if(r.firma_digital)FIRMAS[id]=r.firma_digital}).catch(()=>{})
+      .then(()=>{const t2=DB.tickets.find(x=>x.id===id);if(t2){if(FOTOS[id])t2.foto=FOTOS[id];if(FIRMAS[id])t2.firma_digital=FIRMAS[id]}openTicket_local(id)})}
+  else openTicket_local(id)}
+
 /* ---------- arranque ---------- */
 (async function init(){
-  try{const raw=store.get(KEY);DB=raw?JSON.parse(raw):null}catch(e){DB=null}
-  if(!DB||DB.version!==1)await seed();
-  const sid=store.get(KEY+'_session');if(sid){const u=DB.usuarios.find(x=>x.id===+sid);if(u)S.user=u}
+  DB=emptyDB();
+  TOKEN=store.get(TOKEN_KEY)||null;
+  if(TOKEN){showOv('Conectando con el servidor…');try{await cargarDatos()}catch(e){if(!e.status)toast(e.message,'e')}hideOv()}
   render();
-  // Refresco de cronómetros SLA: sólo en vistas de seguimiento y nunca mientras el usuario escribe
+  // Refresco automático: sólo en vistas de seguimiento y nunca mientras el usuario escribe o hay una ventana abierta
   const VISTAS_REFRESCO=['ruta','hechos','mis','dash','bandeja','tecnicos'];
   document.addEventListener('input',e=>{if(e.target.closest('#view'))S.dirty=true},true);
-  setInterval(()=>{const a=document.activeElement;const escribiendo=a&&a.closest&&a.closest('#view')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-    if(me()&&!document.querySelector('.ov')&&VISTAS_REFRESCO.includes(S.view)&&!S.dirty&&!escribiendo)render()},30000);
+  const libre=()=>{const a=document.activeElement;const escribiendo=a&&a.closest&&a.closest('#view')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    return me()&&!document.querySelector('.ov')&&!document.getElementById('srvov')&&VISTAS_REFRESCO.includes(S.view)&&!S.dirty&&!escribiendo};
+  setInterval(()=>{if(libre())refrescar(false)},30000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&libre())refrescar(false)});
 })();
 </script>
 </body>

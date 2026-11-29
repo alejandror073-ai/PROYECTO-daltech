@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import * as XLSX from 'xlsx';
+import bcrypt from 'bcrypt';
 import { pool, withTenant } from '../db';
 import { rol, HttpError } from '../auth';
 import { ACTIVOS, UMBRAL_SOBRECARGA } from '../workflow';
@@ -101,10 +102,24 @@ function rutValido(rut: string) {
   let s = 0, f = 2; for (const d of m[1].split('').reverse()) { s += Number(d) * f; f = f === 7 ? 2 : f + 1; }
   const r = 11 - (s % 11); return (r === 11 ? '0' : r === 10 ? 'K' : String(r)) === m[2];
 }
+const SERVICIOS_BASE = ['Climatización', 'Electricidad', 'Gasfitería', 'Redes y TI', 'Infraestructura'];
 gestionRouter.post('/tenants', rol(4), async (req, res) => {
   const d = z.object({ nombre_empresa: z.string().min(1).max(100), rut_empresa: z.string().refine(rutValido, 'RUT inválido'),
-    plan_suscripcion: z.enum(['Estándar', 'Premium']), prefijo_ticket: z.string().regex(/^[A-Z]{2,4}$/) }).parse(req.body);
-  const { rows: [t] } = await pool.query('INSERT INTO tenant(nombre_empresa,rut_empresa,plan_suscripcion,prefijo_ticket) VALUES ($1,$2,$3,$4) RETURNING *',
-    [d.nombre_empresa, d.rut_empresa, d.plan_suscripcion, d.prefijo_ticket]);
-  res.status(201).json(t);
+    plan_suscripcion: z.enum(['Estándar', 'Premium']), prefijo_ticket: z.string().regex(/^[A-Z]{2,4}$/),
+    jefatura_nombre: z.string().trim().min(1).max(100).optional(), jefatura_email: z.string().email().max(100).optional() }).parse(req.body);
+  // La organización, sus especialidades base y su Jefatura inicial se crean juntas (todo o nada)
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const { rows: [t] } = await c.query('INSERT INTO tenant(nombre_empresa,rut_empresa,plan_suscripcion,prefijo_ticket) VALUES ($1,$2,$3,$4) RETURNING *',
+      [d.nombre_empresa, d.rut_empresa, d.plan_suscripcion, d.prefijo_ticket]);
+    await c.query("SELECT set_config('app.tenant', $1, true)", [String(t.id_tenant)]);
+    for (const n of SERVICIOS_BASE) await c.query('INSERT INTO servicio(id_tenant,nombre_servicio) VALUES ($1,$2)', [t.id_tenant, n]);
+    if (d.jefatura_nombre && d.jefatura_email)
+      await c.query('INSERT INTO usuario(id_rol,id_tenant,nombre,email,password) VALUES (3,$1,$2,lower($3::text),$4)',
+        [t.id_tenant, d.jefatura_nombre, d.jefatura_email, await bcrypt.hash('demo123', 10)]);
+    await c.query('COMMIT');
+    res.status(201).json(t);
+  } catch (e) { await c.query('ROLLBACK'); throw e; }
+  finally { c.release(); }
 });
